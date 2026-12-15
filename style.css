@@ -425,6 +425,8 @@ button { font: inherit; color: inherit; }
     color: var(--on-accent);
 }
 
+.segmented.small.four { grid-template-columns: repeat(4, 1fr); }
+
 .seg-radio input { position: absolute; opacity: 0; pointer-events: none; }
 
 .convert-hint { color: var(--accent-strong); font-size: 0.82rem; }
@@ -511,6 +513,7 @@ button.tl-item:hover { background: var(--surface-2); }
 .event-title { font-size: 1rem; display: block; }
 .event-rule { color: var(--muted); font-size: 0.82rem; display: block; }
 .event-next { color: var(--accent-strong); font-size: 0.82rem; display: block; }
+.event-next.muted { color: var(--muted); }
 
 /* Settings */
 .card {

@@ -5,6 +5,7 @@
     'use strict';
 
     var CATEGORIES = ['personal', 'festival', 'holiday', 'term', 'monthly'];
+    var REPEATS = ['once', 'weekly', 'monthly', 'yearly'];
     var ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
     var MAX_TITLE = 200;
     var MAX_NOTES = 2000;
@@ -164,7 +165,41 @@
         var push = function(jd) {
             if (jd >= fromJd && jd <= toJd) out.push(makeOccurrence('personal-' + event.id, jd, C.jdToLunar(jd), event.title, 'personal', extra));
         };
-        var y;
+        var y, jd;
+
+        if (event.repeat === 'once') {
+            jd = onceJd(event);
+            if (jd !== null) push(jd);
+            return;
+        }
+
+        if (event.repeat === 'weekly') {
+            // JDN % 7 is the weekday with Monday = 0
+            for (jd = fromJd + ((event.weekday - (fromJd % 7)) + 7) % 7; jd <= toJd; jd += 7) push(jd);
+            return;
+        }
+
+        if (event.repeat === 'monthly') {
+            if (event.calendar === 'solar') {
+                // Day 29-31 falls back to the last day in shorter months
+                var start = C.jdToDate(fromJd);
+                for (var index = start.year * 12 + start.month - 1; ; index++) {
+                    var my = Math.floor(index / 12);
+                    var mm = (index % 12) + 1;
+                    if (C.jdFromDate(1, mm, my) > toJd) break;
+                    push(C.jdFromDate(Math.min(event.day, daysInMonth(my, mm)), mm, my));
+                }
+            } else {
+                // Every lunar month, leap months included; day 30 falls back to 29 in a 29-day month
+                var lunar = C.jdToLunar(fromJd);
+                for (jd = fromJd; jd <= toJd; jd++) {
+                    var next = C.jdToLunar(jd + 1);
+                    if (lunar.day === event.day || (event.day === 30 && lunar.day === 29 && next.day === 1)) push(jd);
+                    lunar = next;
+                }
+            }
+            return;
+        }
 
         if (event.calendar === 'solar') {
             for (y = firstYear; y <= lastYear; y++) {
@@ -207,30 +242,89 @@
         return out[0] || null;
     }
 
+    function occursOn(event, jd) {
+        var out = [];
+        addPersonal(event, jd, jd, out);
+        return out.length > 0;
+    }
+
+    // Number of days (29 or 30) of a lunar month, or 0 when that (leap) month does not exist
+    function lunarMonthLength(year, month, leap) {
+        var C = cal();
+        var first = C.lunarToSolar({ year: year, month: month, day: 1, leap: leap });
+        if (!first) return 0;
+        return C.jdToLunar(C.jdFromDate(first.day, first.month, first.year) + 29).day === 30 ? 30 : 29;
+    }
+
+    // Day number of a one-time event, or null when the date does not exist
+    function onceJd(event) {
+        var C = cal();
+        if (event.calendar === 'solar') {
+            return event.day <= daysInMonth(event.year, event.month) ? C.jdFromDate(event.day, event.month, event.year) : null;
+        }
+        if (event.day > lunarMonthLength(event.year, event.month, event.leap)) return null;
+        var date = C.lunarToSolar({ year: event.year, month: event.month, day: event.day, leap: event.leap });
+        return date ? C.jdFromDate(date.day, date.month, date.year) : null;
+    }
+
     function isInt(v, min, max) {
         return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= min && v <= max;
     }
 
-    // Validates one untrusted event; returns a clean copy or null
+    // Validates one untrusted event; returns a clean copy with only the fields its repeat uses, or null.
+    // Events saved before repeats existed have no "repeat" and are yearly.
     function sanitizeEvent(raw) {
         if (!raw || typeof raw !== 'object') return null;
         if (typeof raw.id !== 'string' || !ID_PATTERN.test(raw.id)) return null;
         var title = typeof raw.title === 'string' ? raw.title.trim() : '';
         if (!title || title.length > MAX_TITLE) return null;
+        var repeat = raw.repeat === undefined ? 'yearly' : raw.repeat;
+        if (REPEATS.indexOf(repeat) === -1) return null;
+        var event = { id: raw.id, title: title, repeat: repeat };
+        var notes = typeof raw.notes === 'string' ? raw.notes.trim().slice(0, MAX_NOTES) : '';
+
+        if (repeat === 'weekly') {
+            if (!isInt(raw.weekday, 0, 6)) return null;
+            event.calendar = 'solar';
+            event.weekday = raw.weekday;
+            event.notes = notes;
+            return event;
+        }
+
         if (raw.calendar !== 'lunar' && raw.calendar !== 'solar') return null;
+        event.calendar = raw.calendar;
+        var lunar = raw.calendar === 'lunar';
+
+        if (repeat === 'monthly') {
+            if (!isInt(raw.day, 1, lunar ? 30 : 31)) return null;
+            event.day = raw.day;
+            event.notes = notes;
+            return event;
+        }
+
         if (!isInt(raw.month, 1, 12)) return null;
-        // Solar days are checked against a leap year so Feb 29 stays valid
-        var maxDay = raw.calendar === 'lunar' ? 30 : daysInMonth(2024, raw.month);
+
+        if (repeat === 'yearly') {
+            // Solar days are checked against a leap year so Feb 29 stays valid
+            if (!isInt(raw.day, 1, lunar ? 30 : daysInMonth(2024, raw.month))) return null;
+            event.month = raw.month;
+            event.day = raw.day;
+            event.alsoInLeapMonth = lunar && raw.alsoInLeapMonth === true;
+            event.notes = notes;
+            return event;
+        }
+
+        // once: the date must exist (leap month present that year, day 30 only in a 30-day month)
+        if (!isInt(raw.year, 1900, 2100)) return null;
+        var leap = lunar && raw.leap === true;
+        var maxDay = lunar ? lunarMonthLength(raw.year, raw.month, leap) : daysInMonth(raw.year, raw.month);
         if (!isInt(raw.day, 1, maxDay)) return null;
-        return {
-            id: raw.id,
-            title: title,
-            calendar: raw.calendar,
-            month: raw.month,
-            day: raw.day,
-            alsoInLeapMonth: raw.calendar === 'lunar' && raw.alsoInLeapMonth === true,
-            notes: typeof raw.notes === 'string' ? raw.notes.trim().slice(0, MAX_NOTES) : ''
-        };
+        event.year = raw.year;
+        event.month = raw.month;
+        event.day = raw.day;
+        event.leap = leap;
+        event.notes = notes;
+        return event;
     }
 
     // Validates untrusted stored or imported data; invalid or duplicate events are dropped and counted
@@ -273,6 +367,10 @@
         defaultSettings: defaultSettings,
         occurrences: occurrences,
         nextOccurrence: nextOccurrence,
+        occursOn: occursOn,
+        onceJd: onceJd,
+        lunarMonthLength: lunarMonthLength,
+        REPEATS: REPEATS,
         sanitizeEvent: sanitizeEvent,
         sanitizeData: sanitizeData,
         newEventId: newEventId,

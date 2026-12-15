@@ -109,7 +109,7 @@
 
             <!-- My events -->
             <section id="view-events" class="view" role="tabpanel" hidden>
-                <p class="section-label">Repeats every year</p>
+                <p class="section-label">Your events, soonest first</p>
                 <div id="event-list" class="event-list"></div>
             </section>
 
@@ -186,7 +186,15 @@
             <label class="field">Title
                 <input id="ev-title" type="text" maxlength="200" required placeholder="Giỗ ông nội">
             </label>
-            <div class="field">Calendar
+            <div class="field">Repeats
+                <div class="segmented small four" role="radiogroup">
+                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="once"> Once</label>
+                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="weekly"> Weekly</label>
+                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="monthly"> Monthly</label>
+                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="yearly" checked> Yearly</label>
+                </div>
+            </div>
+            <div class="field" id="ev-calendar-row">Calendar
                 <div class="segmented small" role="radiogroup">
                     <label class="seg-radio"><input type="radio" name="ev-calendar" value="lunar" checked> Lunar</label>
                     <label class="seg-radio"><input type="radio" name="ev-calendar" value="solar"> Solar</label>
@@ -194,14 +202,20 @@
                 <span id="ev-convert-hint" class="convert-hint" role="status"></span>
             </div>
             <div class="row">
-                <label class="field">Day
+                <label class="field" id="ev-weekday-row">Every
+                    <select id="ev-weekday"></select>
+                </label>
+                <label class="field" id="ev-day-row">Day
                     <select id="ev-day"></select>
                 </label>
-                <label class="field">Month
+                <label class="field" id="ev-month-row">Month
                     <select id="ev-month"></select>
                 </label>
+                <label class="field" id="ev-year-row">Year
+                    <select id="ev-year"></select>
+                </label>
             </div>
-            <label class="check" id="ev-leap-row"><input type="checkbox" id="ev-leap"> Also in the leap month when the year has one</label>
+            <label class="check" id="ev-leap-row"><input type="checkbox" id="ev-leap"> <span id="ev-leap-label"></span></label>
             <label class="field">Notes
                 <textarea id="ev-notes" rows="3" maxlength="2000"></textarea>
             </label>

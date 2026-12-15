@@ -1,0 +1,99 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import '../lunar.js';
+import '../events.js';
+
+const C = globalThis.LunarCal;
+const E = globalThis.LunarEvents;
+
+const jd = (y, m, d) => C.jdFromDate(d, m, y);
+const onlyPersonal = (events) => {
+    const s = E.defaultSettings();
+    s.show = { personal: true, festival: false, holiday: false, term: false, monthly: false };
+    return { settings: s, events };
+};
+const ev = (fields) => E.sanitizeEvent({ id: 'e1', title: 'Event', ...fields });
+const dates = (event, from, to) => E.occurrences(onlyPersonal([event]), from, to).map((o) => E.ymd(o.date));
+
+test('events without "repeat" are yearly (data saved before repeats existed)', () => {
+    const e = ev({ calendar: 'lunar', month: 3, day: 10 });
+    assert.equal(e.repeat, 'yearly');
+    assert.deepEqual(dates(e, jd(2026, 1, 1), jd(2026, 12, 31)), ['20260426']);
+});
+
+test('weekly repeats on the weekday (0 = Monday)', () => {
+    const tuesday = ev({ repeat: 'weekly', weekday: 1 });
+    assert.deepEqual(tuesday, { id: 'e1', title: 'Event', repeat: 'weekly', calendar: 'solar', weekday: 1, notes: '' });
+    assert.deepEqual(dates(tuesday, jd(2026, 12, 1), jd(2026, 12, 31)), ['20261201', '20261208', '20261215', '20261222', '20261229']);
+    assert.deepEqual(dates(ev({ repeat: 'weekly', weekday: 6 }), jd(2026, 12, 14), jd(2026, 12, 20)), ['20261220']);
+});
+
+test('monthly solar: day 31 falls back to the last day of shorter months', () => {
+    const e = ev({ repeat: 'monthly', calendar: 'solar', day: 31 });
+    assert.deepEqual(dates(e, jd(2027, 1, 1), jd(2027, 4, 30)), ['20270131', '20270228', '20270331', '20270430']);
+    assert.deepEqual(dates(ev({ repeat: 'monthly', calendar: 'solar', day: 29 }), jd(2028, 2, 1), jd(2028, 2, 29)), ['20280229']);
+});
+
+test('monthly lunar: every lunar month, leap months included, day 30 falls back to 29', () => {
+    const e = ev({ repeat: 'monthly', calendar: 'lunar', day: 15 });
+    const in2025 = dates(e, jd(2025, 1, 1), jd(2025, 12, 31));
+    // 2025 has a leap 6th month, so 13 full moons fall inside lunar year 2025 (12 or 13 in the solar year)
+    const leapFullMoon = C.lunarToSolar({ year: 2025, month: 6, day: 15, leap: true });
+    assert.ok(in2025.includes(E.ymd(leapFullMoon)));
+    for (const s of in2025) {
+        const l = C.solarToLunar({ year: +s.slice(0, 4), month: +s.slice(4, 6), day: +s.slice(6) });
+        assert.equal(l.day, 15);
+    }
+    const thirty = dates(ev({ repeat: 'monthly', calendar: 'lunar', day: 30 }), jd(2026, 1, 1), jd(2026, 12, 31));
+    const lunarMonthsIn2026 = dates(ev({ repeat: 'monthly', calendar: 'lunar', day: 1 }), jd(2026, 1, 1), jd(2026, 12, 31)).length;
+    assert.ok(thirty.length >= lunarMonthsIn2026 - 1, 'one date per lunar month');
+    for (const s of thirty) {
+        const day = jd(+s.slice(0, 4), +s.slice(4, 6), +s.slice(6));
+        assert.equal(C.jdToLunar(day + 1).day, 1, 'falls on the last day of its lunar month');
+    }
+});
+
+test('once: solar and lunar dates, leap month only when the year has it', () => {
+    assert.deepEqual(dates(ev({ repeat: 'once', calendar: 'solar', year: 2027, month: 3, day: 8 }), jd(2026, 1, 1), jd(2030, 12, 31)), ['20270308']);
+    assert.deepEqual(dates(ev({ repeat: 'once', calendar: 'lunar', year: 2027, month: 1, day: 1 }), jd(2026, 1, 1), jd(2030, 12, 31)), ['20270206']);
+    const leap = ev({ repeat: 'once', calendar: 'lunar', year: 2025, month: 6, day: 1, leap: true });
+    assert.deepEqual(C.solarToLunar(C.jdToDate(E.onceJd(leap))), { year: 2025, month: 6, day: 1, leap: true });
+    assert.equal(ev({ repeat: 'once', calendar: 'lunar', year: 2026, month: 6, day: 1, leap: true }), null, '2026 has no leap 6th month');
+    assert.equal(ev({ repeat: 'once', calendar: 'solar', year: 2027, month: 2, day: 29 }), null);
+    assert.ok(ev({ repeat: 'once', calendar: 'solar', year: 2028, month: 2, day: 29 }));
+    assert.equal(ev({ repeat: 'once', calendar: 'lunar', year: 2026, month: 1, day: 1 }).leap, false);
+});
+
+test('once: lunar day 30 only in a 30-day month', () => {
+    for (let m = 1; m <= 12; m++) {
+        const len = E.lunarMonthLength(2026, m, false);
+        assert.ok(len === 29 || len === 30);
+        assert.equal(Boolean(ev({ repeat: 'once', calendar: 'lunar', year: 2026, month: m, day: 30 })), len === 30, 'month ' + m);
+    }
+    assert.equal(E.lunarMonthLength(2026, 6, true), 0);
+});
+
+test('nextOccurrence and occursOn for each repeat', () => {
+    const today = jd(2026, 12, 15);
+    assert.equal(E.ymd(E.nextOccurrence(ev({ repeat: 'weekly', weekday: 4 }), today).date), '20261218');
+    assert.equal(E.ymd(E.nextOccurrence(ev({ repeat: 'monthly', calendar: 'solar', day: 1 }), today).date), '20270101');
+    assert.equal(E.nextOccurrence(ev({ repeat: 'once', calendar: 'solar', year: 2026, month: 12, day: 1 }), today), null, 'past one-time event');
+    assert.ok(E.occursOn(ev({ repeat: 'weekly', weekday: 1 }), today));
+    assert.ok(!E.occursOn(ev({ repeat: 'weekly', weekday: 2 }), today));
+});
+
+test('sanitizeEvent keeps only the fields each repeat uses and rejects bad repeats', () => {
+    assert.deepEqual(Object.keys(ev({ repeat: 'monthly', calendar: 'lunar', day: 5, month: 9, year: 2000 })), ['id', 'title', 'repeat', 'calendar', 'day', 'notes']);
+    assert.deepEqual(Object.keys(ev({ repeat: 'once', calendar: 'solar', year: 2027, month: 1, day: 2 })), ['id', 'title', 'repeat', 'calendar', 'year', 'month', 'day', 'leap', 'notes']);
+    for (const bad of [
+        { repeat: 'daily', calendar: 'solar', month: 1, day: 1 },
+        { repeat: 'weekly', weekday: 7 },
+        { repeat: 'weekly' },
+        { repeat: 'monthly', calendar: 'solar', day: 32 },
+        { repeat: 'monthly', calendar: 'lunar', day: 31 },
+        { repeat: 'once', calendar: 'solar', month: 1, day: 1 },
+        { repeat: 'once', calendar: 'solar', year: 2200, month: 1, day: 1 }
+    ]) {
+        assert.equal(ev(bad), null, JSON.stringify(bad));
+    }
+});

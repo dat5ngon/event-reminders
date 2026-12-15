@@ -33,7 +33,7 @@ var state = {
     range: 'this-week',
     cal: { year: 0, month: 0, selectedJd: 0 },
     editingId: null,
-    editor: { calendar: 'lunar', anchorJd: null }
+    editor: { repeat: 'yearly', calendar: 'lunar', anchorJd: null }
 };
 
 var toastTimer = null;
@@ -207,7 +207,15 @@ function shortLunar(lunar) {
 }
 
 function ruleText(event) {
-    if (event.calendar === 'solar') return 'Every year on ' + MONTH_NAMES[event.month - 1] + ' ' + event.day;
+    var lunar = event.calendar === 'lunar';
+    if (event.repeat === 'weekly') return 'Every ' + WEEKDAY_FULL[event.weekday];
+    if (event.repeat === 'monthly') return lunar ? 'Lunar day ' + event.day + ' of every month' : 'Day ' + event.day + ' of every month';
+    if (event.repeat === 'once') {
+        return lunar
+            ? 'Once, lunar ' + event.day + '/' + event.month + (event.leap ? ' (leap)' : '') + '/' + event.year
+            : 'Once, ' + MONTH_NAMES[event.month - 1] + ' ' + event.day + ', ' + event.year;
+    }
+    if (!lunar) return 'Every year on ' + MONTH_NAMES[event.month - 1] + ' ' + event.day;
     return 'Lunar ' + event.day + '/' + event.month + ' every year' + (event.alsoInLeapMonth ? ', also in the leap month' : '');
 }
 
@@ -469,11 +477,20 @@ function renderEvents() {
         return;
     }
     var today = todayJd();
+    // nextJd: the coming date (any distance for one-time events), or null when there is none
     var rows = state.data.events.map(function(event) {
-        return { event: event, next: LunarEvents.nextOccurrence(event, today) };
+        var nextJd;
+        if (event.repeat === 'once') {
+            var onceJd = LunarEvents.onceJd(event);
+            nextJd = onceJd !== null && onceJd >= today ? onceJd : null;
+        } else {
+            var next = LunarEvents.nextOccurrence(event, today);
+            nextJd = next ? next.jd : null;
+        }
+        return { event: event, nextJd: nextJd };
     });
     rows.sort(function(a, b) {
-        return (a.next ? a.next.jd : Infinity) - (b.next ? b.next.jd : Infinity);
+        return (a.nextJd === null ? Infinity : a.nextJd) - (b.nextJd === null ? Infinity : b.nextJd);
     });
     rows.forEach(function(row) {
         var item = el('button', 'event-row');
@@ -483,9 +500,15 @@ function renderEvents() {
         var body = el('span');
         body.appendChild(el('span', 'event-title', row.event.title));
         body.appendChild(el('span', 'event-rule', ruleText(row.event)));
-        body.appendChild(el('span', 'event-next', row.next
-            ? 'Next: ' + formatDate(row.next.jd, true) + ' (' + relativeDay(row.next.jd, today) + ')'
-            : 'No date in the next year'));
+        var nextText;
+        if (row.nextJd !== null) {
+            nextText = 'Next: ' + formatDate(row.nextJd, true) + ' (' + relativeDay(row.nextJd, today) + ')';
+        } else if (row.event.repeat === 'once') {
+            nextText = 'Passed: ' + formatDate(LunarEvents.onceJd(row.event), true);
+        } else {
+            nextText = 'No date in the next year';
+        }
+        body.appendChild(el('span', 'event-next' + (row.nextJd !== null ? '' : ' muted'), nextText));
         item.appendChild(body);
         list.appendChild(item);
     });
@@ -535,6 +558,15 @@ function selectedCalendar() {
     return document.querySelector('input[name="ev-calendar"]:checked').value;
 }
 
+function selectedRepeat() {
+    return document.querySelector('input[name="ev-repeat"]:checked').value;
+}
+
+function setRadio(name, value) {
+    var radios = document.querySelectorAll('input[name="' + name + '"]');
+    for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === value;
+}
+
 function fillSelect(select, options, value) {
     select.replaceChildren();
     options.forEach(function(opt) {
@@ -546,36 +578,106 @@ function fillSelect(select, options, value) {
     select.value = String(values.indexOf(value) !== -1 ? value : values[values.length - 1]);
 }
 
-function refreshEditorOptions(day, month) {
+function solarDaysInMonth(year, month) {
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+// Current values of the date fields; fields hidden for the current repeat keep their last value
+function readEditorValues() {
+    return {
+        weekday: Number($('ev-weekday').value),
+        day: Number($('ev-day').value),
+        month: Number($('ev-month').value),
+        year: Number($('ev-year').value),
+        leap: $('ev-leap').checked
+    };
+}
+
+// Values that put the editor on day jd for the given repeat and calendar
+function valuesFromJd(jd, repeat, calendar) {
+    var lunar = LunarCal.jdToLunar(jd);
+    var target = calendar === 'lunar' ? lunar : LunarCal.jdToDate(jd);
+    return {
+        weekday: weekdayIndex(jd),
+        day: target.day,
+        month: target.month,
+        year: target.year,
+        leap: calendar === 'lunar' && repeat === 'once' && lunar.leap
+    };
+}
+
+// Shows the fields the repeat needs and refills the selects, keeping v where it is still valid
+function refreshEditorOptions(v) {
+    var repeat = selectedRepeat();
     var calendar = selectedCalendar();
+    var lunar = calendar === 'lunar';
+    $('ev-calendar-row').hidden = repeat === 'weekly';
+    $('ev-weekday-row').hidden = repeat !== 'weekly';
+    $('ev-day-row').hidden = repeat === 'weekly';
+    $('ev-month-row').hidden = repeat === 'weekly' || repeat === 'monthly';
+    $('ev-year-row').hidden = repeat !== 'once';
+
+    fillSelect($('ev-weekday'), WEEKDAY_FULL.map(function(name, i) { return { value: i, label: name }; }), v.weekday);
+
+    var thisYear = LunarCal.jdToDate(todayJd()).year;
+    var years = [];
+    var firstYear = Math.min(thisYear - 5, v.year || thisYear);
+    var lastYear = Math.max(thisYear + 30, v.year || thisYear);
+    for (var y = firstYear; y <= lastYear; y++) years.push({ value: y, label: String(y) });
+    fillSelect($('ev-year'), years, v.year || thisYear);
+    var year = Number($('ev-year').value);
+
     var months = [];
     for (var m = 1; m <= 12; m++) {
-        var label = calendar === 'lunar'
-            ? String(m) + (m === 1 ? ' (Giêng)' : m === 12 ? ' (Chạp)' : '')
-            : MONTH_NAMES[m - 1];
-        months.push({ value: m, label: label });
+        months.push({ value: m, label: lunar ? String(m) + (m === 1 ? ' (Giêng)' : m === 12 ? ' (Chạp)' : '') : MONTH_NAMES[m - 1] });
     }
-    fillSelect($('ev-month'), months, month);
-    var chosenMonth = Number($('ev-month').value);
-    // Solar Feb allows 29: it moves to Feb 28 in common years
-    var maxDay = calendar === 'lunar' ? 30 : new Date(Date.UTC(2024, chosenMonth, 0)).getUTCDate();
+    fillSelect($('ev-month'), months, v.month);
+    var month = Number($('ev-month').value);
+
+    // Leap option: yearly lunar repeats in the leap month too; a one-time lunar date can be in the leap month
+    var leapRow = $('ev-leap-row');
+    if (lunar && repeat === 'yearly') {
+        leapRow.hidden = false;
+        $('ev-leap-label').textContent = 'Also in the leap month when the year has one';
+        $('ev-leap').checked = v.leap;
+    } else if (lunar && repeat === 'once' && LunarCal.leapMonthOf(year) === month) {
+        leapRow.hidden = false;
+        $('ev-leap-label').textContent = year + ' has two month ' + month + 's: use the leap (second) one';
+        $('ev-leap').checked = v.leap;
+    } else {
+        leapRow.hidden = true;
+        $('ev-leap').checked = false;
+    }
+
+    var maxDay;
+    if (repeat === 'monthly') maxDay = lunar ? 30 : 31;
+    else if (repeat === 'yearly') maxDay = lunar ? 30 : solarDaysInMonth(2024, month); // Feb 29 moves to Feb 28 in common years
+    else maxDay = lunar ? LunarEvents.lunarMonthLength(year, month, $('ev-leap').checked) : solarDaysInMonth(year, month);
     var days = [];
     for (var d = 1; d <= maxDay; d++) days.push({ value: d, label: String(d) });
-    fillSelect($('ev-day'), days, day);
-    $('ev-leap-row').hidden = calendar !== 'lunar';
+    fillSelect($('ev-day'), days, v.day);
     updateEditorPreview();
 }
 
-function editorFields(id) {
-    return {
+// Event fields from the form; repeat and calendar can be overridden to read the form as it was before a switch
+function editorFields(id, repeat, calendar) {
+    var v = readEditorValues();
+    var fields = {
         id: id,
         title: $('ev-title').value,
-        calendar: selectedCalendar(),
-        month: Number($('ev-month').value),
-        day: Number($('ev-day').value),
-        alsoInLeapMonth: $('ev-leap').checked,
+        repeat: repeat || selectedRepeat(),
+        calendar: calendar || selectedCalendar(),
         notes: $('ev-notes').value
     };
+    if (fields.repeat === 'weekly') fields.weekday = v.weekday;
+    if (fields.repeat !== 'weekly') fields.day = v.day;
+    if (fields.repeat === 'yearly' || fields.repeat === 'once') fields.month = v.month;
+    if (fields.repeat === 'yearly') fields.alsoInLeapMonth = v.leap;
+    if (fields.repeat === 'once') {
+        fields.year = v.year;
+        fields.leap = v.leap;
+    }
+    return fields;
 }
 
 function updateEditorPreview() {
@@ -584,71 +686,94 @@ function updateEditorPreview() {
     var event = LunarEvents.sanitizeEvent(fields);
     var today = todayJd();
     var next = event ? LunarEvents.nextOccurrence(event, today) : null;
-    $('ev-preview').textContent = next
-        ? 'Next: ' + formatDate(next.jd, true) + ' (' + relativeDay(next.jd, today) + ')' +
-          (event.calendar === 'solar' ? ', ' + shortLunar(next.lunar) : '')
-        : '';
+    var text = '';
+    if (next) {
+        text = 'Next: ' + formatDate(next.jd, true) + ' (' + relativeDay(next.jd, today) + ')' +
+            (event.calendar === 'lunar' ? '' : ', ' + shortLunar(next.lunar));
+    } else if (event && event.repeat === 'once') {
+        var past = LunarEvents.onceJd(event);
+        if (past !== null) text = 'This date has passed: ' + formatDate(past, true) + ' (' + relativeDay(past, today) + ')';
+    }
+    $('ev-preview').textContent = text;
 }
 
-// The day (JD) the editor's current day/month stand for: the day the form was opened from while the
-// fields still match it, otherwise the next occurrence of the fields in the given calendar
-function editorAnchorJd(calendar, day, month) {
+// The day (JD) the form stands for, read as repeat/calendar: the day it was opened from while the
+// fields still fall on it, otherwise the next occurrence (or the date itself for a past one-time event)
+function editorAnchorJd(repeat, calendar) {
+    var fields = editorFields('anchor', repeat, calendar);
+    fields.title = 'anchor';
+    var event = LunarEvents.sanitizeEvent(fields);
+    if (!event) return null;
     var anchor = state.editor.anchorJd;
-    if (anchor) {
-        var a = calendar === 'lunar' ? LunarCal.jdToLunar(anchor) : LunarCal.jdToDate(anchor);
-        if (a.day === day && a.month === month) return anchor;
-    }
-    var event = LunarEvents.sanitizeEvent({ id: 'convert', title: 'convert', calendar: calendar, month: month, day: day });
-    var next = event ? LunarEvents.nextOccurrence(event, todayJd()) : null;
+    if (anchor && LunarEvents.occursOn(event, anchor)) return anchor;
+    if (event.repeat === 'once') return LunarEvents.onceJd(event);
+    var next = LunarEvents.nextOccurrence(event, todayJd());
     return next ? next.jd : null;
 }
 
-// Lunar <-> Solar switch: keep the same real day instead of the same numbers
-function onCalendarSwitch() {
-    var from = state.editor.calendar;
-    var to = selectedCalendar();
-    var day = Number($('ev-day').value);
-    var month = Number($('ev-month').value);
-    state.editor.calendar = to;
-    if (from === to) return;
-    var jd = editorAnchorJd(from, day, month);
-    if (!jd) {
-        refreshEditorOptions(day, month);
-        return;
-    }
-    var target = to === 'lunar' ? LunarCal.jdToLunar(jd) : LunarCal.jdToDate(jd);
-    state.editor.anchorJd = jd;
-    refreshEditorOptions(target.day, target.month);
-    $('ev-convert-hint').textContent = 'Converted from ' + (from === 'lunar' ? 'lunar ' + day + '/' + month : MONTH_NAMES[month - 1] + ' ' + day) +
-        ' (' + formatDate(jd, true) + ')' + (target.leap ? ', a leap month' : '');
+function describeDate(v, repeat, calendar) {
+    if (repeat === 'monthly') return (calendar === 'lunar' ? 'lunar day ' : 'day ') + v.day;
+    if (calendar === 'lunar') return 'lunar ' + v.day + '/' + v.month + (repeat === 'once' ? '/' + v.year : '');
+    return MONTH_NAMES[v.month - 1] + ' ' + v.day + (repeat === 'once' ? ', ' + v.year : '');
 }
 
-// Opens the editor for an existing event, or for a new one prefilled with the lunar date of forJd
+// Repeat or Lunar/Solar switch: keep the same real day instead of the same numbers
+function onEditorModeSwitch() {
+    var from = { repeat: state.editor.repeat, calendar: state.editor.calendar };
+    var to = { repeat: selectedRepeat(), calendar: selectedCalendar() };
+    if (from.repeat === to.repeat && from.calendar === to.calendar) return;
+    var before = readEditorValues();
+    var jd = editorAnchorJd(from.repeat, from.calendar);
+    state.editor.repeat = to.repeat;
+    state.editor.calendar = to.calendar;
+    $('ev-convert-hint').textContent = '';
+    if (jd === null) {
+        refreshEditorOptions(before);
+        return;
+    }
+    state.editor.anchorJd = jd;
+    var v = valuesFromJd(jd, to.repeat, to.calendar);
+    // Keep the yearly leap-month choice when only the repeat changes
+    if (to.repeat === 'yearly' && from.calendar === to.calendar && from.repeat === 'yearly') v.leap = before.leap;
+    refreshEditorOptions(v);
+    if (from.calendar !== to.calendar && from.repeat !== 'weekly' && to.repeat !== 'weekly') {
+        // A one-time date already names the day, so the "(Tue, Dec 15, 2026)" part would repeat it
+        $('ev-convert-hint').textContent = 'Converted from ' + describeDate(before, from.repeat, from.calendar) +
+            (from.repeat === 'once' ? '' : ' (' + formatDate(jd, true) + ')') +
+            (LunarCal.jdToLunar(jd).leap && to.calendar === 'lunar' ? ', a leap month' : '');
+    }
+}
+
+// Opens the editor for an existing event, or for a new yearly lunar one on day forJd (default today)
 function openEditor(id, forJd) {
     var event = id ? state.data.events[findEventIndex(id)] : null;
+    var repeat = event ? event.repeat : 'yearly';
     var calendar = event ? event.calendar : 'lunar';
-    var day = 1;
-    var month = 1;
+    var values;
     if (event) {
-        day = event.day;
-        month = event.month;
-    } else if (forJd) {
-        var lunar = LunarCal.jdToLunar(forJd);
-        day = lunar.day;
-        month = lunar.month;
+        values = {
+            weekday: event.weekday || 0,
+            day: event.day || 1,
+            month: event.month || 1,
+            year: event.year || LunarCal.jdToDate(todayJd()).year,
+            leap: event.repeat === 'once' ? event.leap : event.alsoInLeapMonth === true
+        };
+        // Weekly events have no calendar; lunar is preselected in case the repeat is switched
+        if (event.repeat === 'weekly') calendar = 'lunar';
+    } else {
+        values = valuesFromJd(forJd || todayJd(), repeat, calendar);
     }
     state.editingId = event ? event.id : null;
-    state.editor = { calendar: calendar, anchorJd: event ? null : (forJd || null) };
+    state.editor = { repeat: repeat, calendar: calendar, anchorJd: event ? null : (forJd || todayJd()) };
     $('ev-convert-hint').textContent = '';
     $('event-modal-title').textContent = event ? 'Edit event' : 'Add event';
     $('ev-title').value = event ? event.title : '';
     $('ev-notes').value = event ? event.notes : '';
-    $('ev-leap').checked = event ? event.alsoInLeapMonth : false;
-    var radios = document.querySelectorAll('input[name="ev-calendar"]');
-    for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === calendar;
+    setRadio('ev-repeat', repeat);
+    setRadio('ev-calendar', calendar);
     $('ev-delete').hidden = !event;
     $('ev-error').textContent = '';
-    refreshEditorOptions(day, month);
+    refreshEditorOptions(values);
     $('event-modal').hidden = false;
     $('ev-title').focus();
 }
@@ -798,20 +923,23 @@ function wireEvents() {
     $('event-form').addEventListener('submit', saveEditor);
     $('ev-cancel').addEventListener('click', closeEditor);
     $('ev-delete').addEventListener('click', deleteEditing);
-    var radios = document.querySelectorAll('input[name="ev-calendar"]');
+    var radios = document.querySelectorAll('input[name="ev-calendar"], input[name="ev-repeat"]');
     for (var i = 0; i < radios.length; i++) {
-        radios[i].addEventListener('change', onCalendarSwitch);
+        radios[i].addEventListener('change', onEditorModeSwitch);
     }
-    // Picking another day or month by hand makes the "Converted from" hint stale
-    $('ev-month').addEventListener('change', function() {
-        $('ev-convert-hint').textContent = '';
-        refreshEditorOptions(Number($('ev-day').value), Number($('ev-month').value));
+    // Picking a date by hand makes the "Converted from" hint stale; month, year and leap change the day list
+    ['ev-month', 'ev-year', 'ev-leap'].forEach(function(id) {
+        $(id).addEventListener('change', function() {
+            $('ev-convert-hint').textContent = '';
+            refreshEditorOptions(readEditorValues());
+        });
     });
-    $('ev-day').addEventListener('change', function() {
-        $('ev-convert-hint').textContent = '';
-        updateEditorPreview();
+    ['ev-day', 'ev-weekday'].forEach(function(id) {
+        $(id).addEventListener('change', function() {
+            $('ev-convert-hint').textContent = '';
+            updateEditorPreview();
+        });
     });
-    $('ev-leap').addEventListener('change', updateEditorPreview);
     $('event-modal').addEventListener('click', function(e) {
         if (e.target === $('event-modal')) closeEditor();
     });

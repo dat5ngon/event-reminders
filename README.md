@@ -7,7 +7,7 @@ See what's coming up this week or next month on both the solar and the Vietnames
 ## Features
 
 - **Upcoming**: events for this week, next week, this month or next month, grouped by day with the lunar date.
-- **My events**: add lunar or solar dates that repeat every year. Lunar day 30 moves to day 29 in a short month. You can also mark an event to repeat in the leap month.
+- **My events**: add events that happen once or repeat weekly, monthly or yearly, on lunar or solar dates. Lunar day 30 moves to day 29 in a short month. A yearly lunar event can also repeat in the leap month.
 - **Google Drive backup**: back up and restore your events through [Safe Place](https://dat5ngon.github.io/safe-place/).
 - **Calendar sync**:
   - Subscribe to the built-in dates (no personal data) in Google Calendar, iPhone or Outlook:
