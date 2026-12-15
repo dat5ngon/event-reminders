@@ -251,7 +251,8 @@ function renderCalendar() {
 
     var first = LunarCal.jdFromDate(1, cal.month, cal.year);
     var last = monthEndJd(cal.year, cal.month);
-    var byJd = groupByJd(LunarEvents.occurrences(state.data, first, last));
+    var monthEvents = LunarEvents.occurrences(state.data, first, last);
+    var byJd = groupByJd(monthEvents);
     var showMonthly = state.data.settings.show.monthly;
 
     var grid = $('cal-grid');
@@ -288,6 +289,28 @@ function renderCalendar() {
         grid.appendChild(cell);
     }
     renderDayPanel(byJd[cal.selectedJd] || []);
+    renderLaterEvents(monthEvents.filter(function(o) { return o.jd > cal.selectedJd; }));
+}
+
+// Events of the shown month after the selected day, with how far they are from today
+function renderLaterEvents(events) {
+    var today = todayJd();
+    var list = $('later-events');
+    list.replaceChildren();
+    $('later-label').textContent = events.length ? 'Later in ' + MONTH_FULL[state.cal.month - 1] : '';
+    events.forEach(function(o) {
+        var li = el('li');
+        var b = el('button', 'later-item' + (o.category === 'monthly' ? ' minor' : ''));
+        b.type = 'button';
+        b.setAttribute('data-jd', String(o.jd));
+        var main = el('span', 'later-main');
+        main.appendChild(el('span', 'later-title', o.title));
+        main.appendChild(el('span', 'later-date', formatDate(o.jd, false) + '  ·  ' + shortLunar(o.lunar)));
+        b.appendChild(main);
+        b.appendChild(el('span', 'later-rel', relativeDay(o.jd, today)));
+        li.appendChild(b);
+        list.appendChild(li);
+    });
 }
 
 function renderDayPanel(events) {
@@ -651,6 +674,10 @@ function wireEvents() {
     $('year-next').addEventListener('click', function() { showMonth(state.cal.year + 1, state.cal.month); });
     $('today-btn').addEventListener('click', function() { selectDay(todayJd()); });
     $('sel-events').addEventListener('click', onEventClick);
+    $('later-events').addEventListener('click', function(e) {
+        var item = e.target.closest('[data-jd]');
+        if (item) selectDay(Number(item.getAttribute('data-jd')));
+    });
 
     // List
     document.querySelector('#view-list .segmented').addEventListener('click', function(e) {

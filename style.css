@@ -106,6 +106,8 @@ button { font: inherit; color: inherit; }
     white-space: nowrap;
 }
 
+.tab:focus-visible { outline-offset: -2px; }
+
 .tab.active {
     color: var(--text);
     border-bottom-color: var(--accent);
@@ -183,7 +185,6 @@ button { font: inherit; color: inherit; }
     list-style: none;
     margin: 1.25rem 0 0;
     padding: 0;
-    flex: 1;
 }
 
 .sel-events li {
@@ -206,6 +207,50 @@ button { font: inherit; color: inherit; }
 }
 .sel-events .kind { font-size: 0.78rem; opacity: 0.85; white-space: nowrap; }
 .sel-events .notes { display: block; font-size: 0.82rem; opacity: 0.85; white-space: pre-line; }
+
+.later-label {
+    margin: 1.5rem 0 0.25rem;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    opacity: 0.85;
+}
+.later-label:empty { display: none; }
+
+.later-events {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+}
+
+.later-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    background: none;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+    padding: 0.5rem 0;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+}
+.later-item:hover .later-title { text-decoration: underline; }
+.later-main { display: flex; flex-direction: column; min-width: 0; }
+.later-title { font-size: 0.95rem; }
+.later-date { font-size: 0.78rem; opacity: 0.85; }
+.later-rel {
+    flex-shrink: 0;
+    font-size: 0.78rem;
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: 10px;
+    padding: 0.15rem 0.55rem;
+    white-space: nowrap;
+}
+.later-item.minor { opacity: 0.8; }
 
 .panel-add {
     align-self: flex-start;
