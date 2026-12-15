@@ -82,6 +82,31 @@ test('nextOccurrence and occursOn for each repeat', () => {
     assert.ok(!E.occursOn(ev({ repeat: 'weekly', weekday: 2 }), today));
 });
 
+test('start and end dates limit repeating events', () => {
+    const weekly = ev({ repeat: 'weekly', weekday: 1, startDate: '2026-12-08', endDate: '2026-12-22' });
+    assert.deepEqual(dates(weekly, jd(2026, 12, 1), jd(2026, 12, 31)), ['20261208', '20261215', '20261222']);
+    const monthly = ev({ repeat: 'monthly', calendar: 'lunar', day: 1, startDate: '2027-01-01' });
+    assert.ok(dates(monthly, jd(2026, 1, 1), jd(2027, 3, 31)).every((s) => s >= '20270101'));
+    const yearly = ev({ repeat: 'yearly', calendar: 'lunar', month: 3, day: 10, endDate: '2026-12-31' });
+    assert.deepEqual(dates(yearly, jd(2025, 1, 1), jd(2028, 12, 31)), ['20250407', '20260426']);
+});
+
+test('nextOccurrence honours start dates far ahead and ended events', () => {
+    const today = jd(2026, 12, 15);
+    const later = ev({ repeat: 'weekly', weekday: 0, startDate: '2029-01-01' });
+    assert.equal(E.ymd(E.nextOccurrence(later, today).date), '20290101');
+    assert.equal(E.nextOccurrence(ev({ repeat: 'weekly', weekday: 0, endDate: '2026-12-01' }), today), null);
+});
+
+test('start/end validation: real dates, end not before start, empty means none, ignored for once', () => {
+    assert.equal(ev({ repeat: 'weekly', weekday: 0, startDate: '2026-02-30' }), null);
+    assert.equal(ev({ repeat: 'weekly', weekday: 0, startDate: '26-01-01' }), null);
+    assert.equal(ev({ repeat: 'weekly', weekday: 0, startDate: '2026-05-01', endDate: '2026-04-30' }), null);
+    assert.ok(ev({ repeat: 'weekly', weekday: 0, startDate: '2026-05-01', endDate: '2026-05-01' }));
+    assert.deepEqual(Object.keys(ev({ repeat: 'weekly', weekday: 0, startDate: '', endDate: '' })), ['id', 'title', 'repeat', 'calendar', 'weekday', 'notes']);
+    assert.ok(!('startDate' in ev({ repeat: 'once', calendar: 'solar', year: 2027, month: 1, day: 2, startDate: '2026-01-01' })));
+});
+
 test('sanitizeEvent keeps only the fields each repeat uses and rejects bad repeats', () => {
     assert.deepEqual(Object.keys(ev({ repeat: 'monthly', calendar: 'lunar', day: 5, month: 9, year: 2000 })), ['id', 'title', 'repeat', 'calendar', 'day', 'notes']);
     assert.deepEqual(Object.keys(ev({ repeat: 'once', calendar: 'solar', year: 2027, month: 1, day: 2 })), ['id', 'title', 'repeat', 'calendar', 'year', 'month', 'day', 'leap', 'notes']);

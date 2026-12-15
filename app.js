@@ -206,7 +206,18 @@ function shortLunar(lunar) {
     return 'Lunar ' + lunar.day + '/' + lunar.month + (lunar.leap ? ' (leap)' : '');
 }
 
+// 'YYYY-MM-DD' -> 'Dec 8, 2026'
+function isoLabel(iso) {
+    var d = LunarCal.jdToDate(LunarEvents.isoToJd(iso));
+    return MONTH_NAMES[d.month - 1] + ' ' + d.day + ', ' + d.year;
+}
+
 function ruleText(event) {
+    var limits = (event.startDate ? ', from ' + isoLabel(event.startDate) : '') + (event.endDate ? ', until ' + isoLabel(event.endDate) : '');
+    return baseRuleText(event) + limits;
+}
+
+function baseRuleText(event) {
     var lunar = event.calendar === 'lunar';
     if (event.repeat === 'weekly') return 'Every ' + WEEKDAY_FULL[event.weekday];
     if (event.repeat === 'monthly') return lunar ? 'Lunar day ' + event.day + ' of every month' : 'Day ' + event.day + ' of every month';
@@ -505,6 +516,8 @@ function renderEvents() {
             nextText = 'Next: ' + formatDate(row.nextJd, true) + ' (' + relativeDay(row.nextJd, today) + ')';
         } else if (row.event.repeat === 'once') {
             nextText = 'Passed: ' + formatDate(LunarEvents.onceJd(row.event), true);
+        } else if (row.event.endDate && LunarEvents.isoToJd(row.event.endDate) < today) {
+            nextText = 'Ended on ' + isoLabel(row.event.endDate);
         } else {
             nextText = 'No date in the next year';
         }
@@ -616,6 +629,7 @@ function refreshEditorOptions(v) {
     $('ev-day-row').hidden = repeat === 'weekly';
     $('ev-month-row').hidden = repeat === 'weekly' || repeat === 'monthly';
     $('ev-year-row').hidden = repeat !== 'once';
+    $('ev-limits-row').hidden = repeat === 'once';
 
     fillSelect($('ev-weekday'), WEEKDAY_FULL.map(function(name, i) { return { value: i, label: name }; }), v.weekday);
 
@@ -676,6 +690,10 @@ function editorFields(id, repeat, calendar) {
     if (fields.repeat === 'once') {
         fields.year = v.year;
         fields.leap = v.leap;
+    } else {
+        // Empty inputs mean no limit
+        fields.startDate = $('ev-start').value;
+        fields.endDate = $('ev-end').value;
     }
     return fields;
 }
@@ -769,6 +787,8 @@ function openEditor(id, forJd) {
     $('event-modal-title').textContent = event ? 'Edit event' : 'Add event';
     $('ev-title').value = event ? event.title : '';
     $('ev-notes').value = event ? event.notes : '';
+    $('ev-start').value = event && event.startDate ? event.startDate : '';
+    $('ev-end').value = event && event.endDate ? event.endDate : '';
     setRadio('ev-repeat', repeat);
     setRadio('ev-calendar', calendar);
     $('ev-delete').hidden = !event;
@@ -790,7 +810,12 @@ function saveEditor(e) {
         $('ev-title').focus();
         return;
     }
-    var event = LunarEvents.sanitizeEvent(editorFields(state.editingId || LunarEvents.newEventId()));
+    var fields = editorFields(state.editingId || LunarEvents.newEventId());
+    if (fields.startDate && fields.endDate && fields.endDate < fields.startDate) {
+        $('ev-error').textContent = 'The end date is before the start date.';
+        return;
+    }
+    var event = LunarEvents.sanitizeEvent(fields);
     if (!event) {
         $('ev-error').textContent = 'Check the title and date.';
         return;
@@ -934,7 +959,7 @@ function wireEvents() {
             refreshEditorOptions(readEditorValues());
         });
     });
-    ['ev-day', 'ev-weekday'].forEach(function(id) {
+    ['ev-day', 'ev-weekday', 'ev-start', 'ev-end'].forEach(function(id) {
         $(id).addEventListener('change', function() {
             $('ev-convert-hint').textContent = '';
             updateEditorPreview();

@@ -159,13 +159,20 @@
 
     function addPersonal(event, fromJd, toJd, out) {
         var C = cal();
-        var firstYear = C.jdToDate(fromJd).year;
-        var lastYear = C.jdToDate(toJd).year;
+        var firstYear, lastYear;
         var extra = { eventId: event.id, notes: event.notes };
+        // Reads fromJd/toJd at call time, after the start/end clamp below
         var push = function(jd) {
             if (jd >= fromJd && jd <= toJd) out.push(makeOccurrence('personal-' + event.id, jd, C.jdToLunar(jd), event.title, 'personal', extra));
         };
         var y, jd;
+
+        // Optional start/end dates limit repeating events
+        if (event.startDate) fromJd = Math.max(fromJd, isoToJd(event.startDate));
+        if (event.endDate) toJd = Math.min(toJd, isoToJd(event.endDate));
+        if (fromJd > toJd) return;
+        firstYear = C.jdToDate(fromJd).year;
+        lastYear = C.jdToDate(toJd).year;
 
         if (event.repeat === 'once') {
             jd = onceJd(event);
@@ -234,9 +241,10 @@
         });
     }
 
-    // Next occurrence of one personal event on or after fromJd (within about 14 months)
+    // Next occurrence of one personal event on or after fromJd (or its start date, if later), within about 14 months
     function nextOccurrence(event, fromJd) {
         var out = [];
+        if (event.startDate) fromJd = Math.max(fromJd, isoToJd(event.startDate));
         addPersonal(event, fromJd, fromJd + 430, out);
         out.sort(function(a, b) { return a.jd - b.jd; });
         return out[0] || null;
@@ -271,6 +279,30 @@
         return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= min && v <= max;
     }
 
+    var ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+    // Day number of a valid 'YYYY-MM-DD' solar date in 1900-2100, else null
+    function isoToJd(value) {
+        var m = typeof value === 'string' ? ISO_DATE.exec(value) : null;
+        if (!m) return null;
+        var year = Number(m[1]);
+        var month = Number(m[2]);
+        var day = Number(m[3]);
+        if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
+        return cal().jdFromDate(day, month, year);
+    }
+
+    // Adds optional startDate/endDate (repeating events only); false when one is invalid or the end is before the start
+    function addDateLimits(event, raw) {
+        var start = raw.startDate === undefined || raw.startDate === '' || raw.startDate === null ? null : isoToJd(raw.startDate);
+        var end = raw.endDate === undefined || raw.endDate === '' || raw.endDate === null ? null : isoToJd(raw.endDate);
+        if ((raw.startDate && start === null) || (raw.endDate && end === null)) return false;
+        if (start !== null && end !== null && end < start) return false;
+        if (start !== null) event.startDate = raw.startDate;
+        if (end !== null) event.endDate = raw.endDate;
+        return true;
+    }
+
     // Validates one untrusted event; returns a clean copy with only the fields its repeat uses, or null.
     // Events saved before repeats existed have no "repeat" and are yearly.
     function sanitizeEvent(raw) {
@@ -287,6 +319,7 @@
             if (!isInt(raw.weekday, 0, 6)) return null;
             event.calendar = 'solar';
             event.weekday = raw.weekday;
+            if (!addDateLimits(event, raw)) return null;
             event.notes = notes;
             return event;
         }
@@ -298,6 +331,7 @@
         if (repeat === 'monthly') {
             if (!isInt(raw.day, 1, lunar ? 30 : 31)) return null;
             event.day = raw.day;
+            if (!addDateLimits(event, raw)) return null;
             event.notes = notes;
             return event;
         }
@@ -310,6 +344,7 @@
             event.month = raw.month;
             event.day = raw.day;
             event.alsoInLeapMonth = lunar && raw.alsoInLeapMonth === true;
+            if (!addDateLimits(event, raw)) return null;
             event.notes = notes;
             return event;
         }
@@ -368,6 +403,7 @@
         occurrences: occurrences,
         nextOccurrence: nextOccurrence,
         occursOn: occursOn,
+        isoToJd: isoToJd,
         onceJd: onceJd,
         lunarMonthLength: lunarMonthLength,
         REPEATS: REPEATS,

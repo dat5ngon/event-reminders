@@ -612,7 +612,7 @@ code {
     flex: 1;
 }
 
-input[type="text"], select, textarea {
+input[type="text"], input[type="date"], select, textarea {
     font: inherit;
     font-size: 1rem;
     color: var(--text);
