@@ -68,6 +68,30 @@ function saveData() {
     } catch (e) {
         showToast(t('saveFailed', { error: e instanceof Error ? e.message : String(e) }), 'error');
     }
+    syncWidget();
+}
+
+// Copies the events into a cache the service worker can read (it has no localStorage) and asks it to redraw the
+// Widgets board card. The copy stays on this device, like localStorage.
+var WIDGET_CACHE = 'event-reminders-widget';
+var WIDGET_DATA_KEY = 'widget-events.json';
+
+function syncWidget() {
+    if (!('caches' in window) || !('serviceWorker' in navigator) || location.protocol === 'file:') return;
+    // Notes are left out: the card only shows titles and dates
+    var events = state.data.events.map(function(event) {
+        var copy = {};
+        Object.keys(event).forEach(function(key) { if (key !== 'notes') copy[key] = event[key]; });
+        return copy;
+    });
+    var body = JSON.stringify({ settings: { dateFormat: state.data.settings.dateFormat }, events: events });
+    caches.open(WIDGET_CACHE)
+        .then(function(cache) {
+            return cache.put(WIDGET_DATA_KEY, new Response(body, { headers: { 'Content-Type': 'application/json' } }));
+        })
+        .then(function() { return navigator.serviceWorker.ready; })
+        .then(function(reg) { if (reg.active) reg.active.postMessage('refresh-widget'); })
+        .catch(function() {});
 }
 
 // Called by sync.js after a successful Drive backup
@@ -1394,6 +1418,7 @@ function init() {
     renderAll();
     showView(state.view);
     registerServiceWorker();
+    syncWidget();
 }
 
 // The service worker only feeds the Windows Widgets board card; failures (WebView, file://) are harmless.

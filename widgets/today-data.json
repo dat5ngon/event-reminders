@@ -2,5 +2,12 @@
     "weekday": "Thứ Ba",
     "solar": "15/12/2026",
     "lunar": "Âm lịch 7/11, năm Bính Ngọ",
-    "note": ""
+    "note": "",
+    "upcoming": [
+        { "when": "T4, 16/12", "title": "Họp gia đình", "rel": "Ngày mai" },
+        { "when": "T2, 28/12", "title": "Giỗ ông", "rel": "còn 13 ngày" },
+        { "when": "T6, 01/01", "title": "Sinh nhật Lan", "rel": "còn 17 ngày" }
+    ],
+    "hasUpcoming": true,
+    "emptyText": "Không có sự kiện trong 60 ngày tới"
 }

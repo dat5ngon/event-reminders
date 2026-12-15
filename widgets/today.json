@@ -5,8 +5,38 @@
     "body": [
         { "type": "TextBlock", "text": "${weekday}", "size": "Medium", "weight": "Bolder" },
         { "type": "TextBlock", "text": "${solar}", "size": "ExtraLarge", "weight": "Bolder", "spacing": "None" },
-        { "type": "TextBlock", "text": "${lunar}", "wrap": true, "isSubtle": true },
-        { "type": "TextBlock", "$when": "${note != ''}", "text": "${note}", "weight": "Bolder", "color": "Attention" }
+        { "type": "TextBlock", "text": "${lunar}", "wrap": true, "isSubtle": true, "spacing": "None" },
+        { "type": "TextBlock", "$when": "${note != ''}", "text": "${note}", "weight": "Bolder", "color": "Attention" },
+        {
+            "type": "Container",
+            "separator": true,
+            "spacing": "Medium",
+            "items": [
+                {
+                    "type": "ColumnSet",
+                    "$data": "${upcoming}",
+                    "columns": [
+                        {
+                            "type": "Column",
+                            "width": "stretch",
+                            "items": [
+                                { "type": "TextBlock", "text": "${title}", "weight": "Bolder", "wrap": true, "maxLines": 2 },
+                                { "type": "TextBlock", "text": "${when}", "isSubtle": true, "spacing": "None" }
+                            ]
+                        },
+                        {
+                            "type": "Column",
+                            "width": "auto",
+                            "verticalContentAlignment": "Center",
+                            "items": [
+                                { "type": "TextBlock", "text": "${rel}", "color": "Accent", "horizontalAlignment": "Right" }
+                            ]
+                        }
+                    ]
+                },
+                { "type": "TextBlock", "$when": "${!hasUpcoming}", "text": "${emptyText}", "isSubtle": true, "wrap": true }
+            ]
+        }
     ],
     "actions": [
         { "type": "Action.Execute", "title": "Mở lịch", "verb": "open" }
