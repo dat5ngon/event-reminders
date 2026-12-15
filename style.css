@@ -666,6 +666,44 @@ code {
 .date-selects { display: flex; gap: 0.35rem; }
 .date-selects select { flex: 1; min-width: 0; padding-left: 0.4rem; padding-right: 0.2rem; }
 
+/* Import preview */
+.import-card { max-width: 600px; }
+.import-list {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    max-height: 55vh;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+.import-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    padding: 0.7rem 0.8rem;
+}
+.import-item + .import-item { border-top: 1px solid var(--border); }
+.import-item > input { width: 1.15rem; height: 1.15rem; margin-top: 0.15rem; flex-shrink: 0; accent-color: var(--accent-fill); }
+.import-body { flex: 1; min-width: 0; display: flex; flex-direction: column; cursor: pointer; }
+.import-title { font-weight: 500; overflow-wrap: anywhere; }
+.import-rule { color: var(--accent-strong); font-size: 0.85rem; }
+.import-anchor, .import-flags { color: var(--muted); font-size: 0.8rem; }
+.import-item.off .import-title { color: var(--muted); }
+.lunar-switch {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+.lunar-switch input { accent-color: var(--accent-fill); }
+.lunar-switch:has(input:checked) { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+
 /* Forms */
 .check {
     display: flex;
@@ -715,6 +753,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 }
 .btn:hover { border-color: var(--muted); }
 .btn-primary { background: var(--accent-fill-grad); border-color: transparent; color: var(--on-accent); }
+.btn:disabled { cursor: not-allowed; background: var(--surface-2); border-color: var(--border); color: var(--muted); }
 .btn-danger { background: none; border-color: var(--festival); color: var(--festival); }
 .btn-small { padding: 0.3rem 0.75rem; font-size: 0.85rem; }
 

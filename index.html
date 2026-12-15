@@ -207,6 +207,13 @@
                 </div>
 
                 <div class="card">
+                    <h2 data-i18n="importTitle">Nhập từ tệp lịch</h2>
+                    <p class="hint" data-i18n="importHint">Chọn tệp .ics xuất từ Google Calendar, iPhone, Outlook hoặc từ ứng dụng này. Tệp chỉ được đọc trên máy này, không tải lên đâu cả.</p>
+                    <input type="file" id="import-file" accept=".ics,text/calendar" hidden>
+                    <button type="button" id="import-btn" class="btn" data-i18n="importButton">Nhập tệp .ics</button>
+                </div>
+
+                <div class="card">
                     <h2 data-i18n="calTitle">Thêm vào lịch trên điện thoại hoặc máy tính</h2>
                     <p class="hint"><strong data-i18n="subscribeStrong">Ngày lễ và ngày âm lịch</strong><span data-i18n="subscribeHint"> (không có dữ liệu cá nhân): đăng ký một lần, lịch sẽ tự cập nhật.</span></p>
                     <div class="copy-row">
@@ -289,6 +296,21 @@
         </form>
     </div>
 
+    <!-- Import preview -->
+    <div id="import-modal" class="modal" hidden>
+        <div class="modal-card import-card" role="dialog" aria-modal="true" aria-labelledby="import-title">
+            <h2 id="import-title" data-i18n="importDialogTitle">Nhập sự kiện</h2>
+            <p id="import-summary" class="hint"></p>
+            <label class="check"><input type="checkbox" id="import-all"> <span data-i18n="importSelectAll">Chọn tất cả</span></label>
+            <ul id="import-list" class="import-list"></ul>
+            <div class="row end">
+                <span class="spacer"></span>
+                <button type="button" id="import-cancel" class="btn" data-i18n="cancel">Hủy</button>
+                <button type="button" id="import-confirm" class="btn btn-primary"></button>
+            </div>
+        </div>
+    </div>
+
     <!-- Confirm dialog -->
     <div id="confirm-modal" class="modal" hidden>
         <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
@@ -313,6 +335,7 @@
     <script src="lunar.js"></script>
     <script src="events.js"></script>
     <script src="ics.js"></script>
+    <script src="ics-import.js"></script>
     <script src="sync.js"></script>
     <script src="app.js"></script>
 </body>

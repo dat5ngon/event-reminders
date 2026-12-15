@@ -1018,6 +1018,138 @@ function deleteEditing() {
 }
 
 // ══════════════════════════════════════════════════════════════
+//  Import (.ics)
+// ══════════════════════════════════════════════════════════════
+
+var IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+var importState = null; // result of LunarIcsImport.readIcs while the preview is open
+
+function startImport(file) {
+    if (!file) return;
+    if (file.size > IMPORT_MAX_BYTES) {
+        showToast(t('importTooBig'), 'error');
+        return;
+    }
+    file.text().then(function(text) {
+        var result = LunarIcsImport.readIcs(text, state.data.events);
+        if (result.candidates.length === 0) {
+            showToast(t('importNone'), 'error');
+            return;
+        }
+        importState = result;
+        renderImport();
+        openModal($('import-modal'), $('import-confirm'));
+    }).catch(function(e) {
+        showToast(t('importReadFailed') + ' ' + (e instanceof Error ? e.message : String(e)), 'error');
+    });
+}
+
+// The event a candidate would become, through the same validation as the editor
+function importPreviewEvent(candidate) {
+    var fields = LunarIcsImport.currentFields(candidate);
+    var raw = { id: 'import-preview', title: candidate.title, notes: candidate.notes };
+    Object.keys(fields).forEach(function(k) { raw[k] = fields[k]; });
+    return LunarEvents.sanitizeEvent(raw);
+}
+
+function renderImport() {
+    var result = importState;
+    var skipped = result.skipped;
+    var parts = [];
+    if (skipped.builtIn) parts.push(t('skippedBuiltIn', { n: skipped.builtIn }));
+    if (skipped.cancelled) parts.push(t('skippedCancelled', { n: skipped.cancelled }));
+    if (skipped.changedInstance) parts.push(t('skippedChanged', { n: skipped.changedInstance }));
+    if (skipped.invalid) parts.push(t('skippedInvalid', { n: skipped.invalid }));
+    if (skipped.overLimit) parts.push(t('skippedOverLimit', { n: skipped.overLimit }));
+    $('import-summary').textContent = t('importSummary', { n: result.total }) + (parts.length ? ' ' + t('importSkipped', { list: parts.join(', ') }) : '');
+
+    var list = $('import-list');
+    list.replaceChildren();
+    result.candidates.forEach(function(c) {
+        var li = el('li', 'import-item' + (c.include ? '' : ' off'));
+        var include = el('input');
+        include.type = 'checkbox';
+        include.id = 'imp-inc-' + c.key;
+        include.checked = c.include;
+        include.setAttribute('data-include', c.key);
+        include.setAttribute('aria-label', c.title);
+        li.appendChild(include);
+
+        var body = el('label', 'import-body');
+        body.htmlFor = include.id;
+        body.appendChild(el('span', 'import-title', c.title));
+        var preview = importPreviewEvent(c);
+        if (preview) body.appendChild(el('span', 'import-rule', ruleText(preview)));
+        body.appendChild(el('span', 'import-anchor', t('importAnchor', { date: formatDate(c.anchorJd, true) })));
+        var flags = [];
+        if (c.duplicate) flags.push(t('importFlagDuplicate'));
+        if (c.unsupported) flags.push(t('importFlagUnsupported'));
+        if (c.suggestedLunar && c.useLunar) flags.push(t('importFlagSuggested'));
+        if (!c.allDay) flags.push(t('importFlagTimed'));
+        if (flags.length) body.appendChild(el('span', 'import-flags', flags.join(' · ')));
+        li.appendChild(body);
+
+        if (c.lunar) {
+            var sw = el('label', 'lunar-switch');
+            var lunar = el('input');
+            lunar.type = 'checkbox';
+            lunar.id = 'imp-lunar-' + c.key;
+            lunar.checked = c.useLunar;
+            lunar.setAttribute('data-lunar', c.key);
+            sw.appendChild(lunar);
+            sw.appendChild(el('span', null, t('importLunarSwitch')));
+            li.appendChild(sw);
+        }
+        list.appendChild(li);
+    });
+
+    var selected = result.candidates.filter(function(c) { return c.include; }).length;
+    $('import-all').checked = selected === result.candidates.length;
+    $('import-all').indeterminate = selected > 0 && selected < result.candidates.length;
+    $('import-confirm').textContent = t('importConfirm', { n: selected });
+    $('import-confirm').disabled = selected === 0;
+}
+
+function findCandidate(key) {
+    for (var i = 0; i < importState.candidates.length; i++) {
+        if (importState.candidates[i].key === key) return importState.candidates[i];
+    }
+    return null;
+}
+
+// Re-renders the preview and puts focus back on the control that changed
+function rerenderImport(focusId) {
+    renderImport();
+    var target = $(focusId);
+    if (target) target.focus();
+}
+
+function confirmImport() {
+    var added = 0;
+    importState.candidates.forEach(function(c) {
+        if (!c.include) return;
+        var raw = { id: LunarEvents.newEventId(), title: c.title, notes: c.notes };
+        var fields = LunarIcsImport.currentFields(c);
+        Object.keys(fields).forEach(function(k) { raw[k] = fields[k]; });
+        var event = LunarEvents.sanitizeEvent(raw);
+        if (!event) return;
+        state.data.events.push(event);
+        added++;
+    });
+    closeImport();
+    if (added) {
+        saveData();
+        renderAll();
+    }
+    showToast(t('importDone', { n: added }), 'success');
+}
+
+function closeImport() {
+    closeModal($('import-modal'));
+    importState = null;
+}
+
+// ══════════════════════════════════════════════════════════════
 //  Export and copy
 // ══════════════════════════════════════════════════════════════
 
@@ -1173,6 +1305,7 @@ function wireEvents() {
         if (e.key !== 'Escape') return;
         if (!$('confirm-modal').hidden) closeModal($('confirm-modal'));
         else if (!$('event-modal').hidden) closeEditor();
+        else if (!$('import-modal').hidden) closeImport();
     });
 
     // Settings
@@ -1208,6 +1341,30 @@ function wireEvents() {
     });
     $('backup-btn').addEventListener('click', syncExport);
     $('backup-now').addEventListener('click', syncExport);
+
+    // Import: pick a file, then the preview dialog
+    $('import-btn').addEventListener('click', function() { $('import-file').click(); });
+    $('import-file').addEventListener('change', function(e) {
+        startImport(e.target.files[0]);
+        e.target.value = ''; // so choosing the same file again fires "change"
+    });
+    $('import-list').addEventListener('change', function(e) {
+        var key = e.target.getAttribute('data-include') || e.target.getAttribute('data-lunar');
+        var candidate = key ? findCandidate(key) : null;
+        if (!candidate) return;
+        if (e.target.hasAttribute('data-include')) candidate.include = e.target.checked;
+        else LunarIcsImport.setLunar(candidate, e.target.checked, state.data.events);
+        rerenderImport(e.target.id);
+    });
+    $('import-all').addEventListener('change', function(e) {
+        importState.candidates.forEach(function(c) { c.include = e.target.checked; });
+        rerenderImport('import-all');
+    });
+    $('import-cancel').addEventListener('click', closeImport);
+    $('import-confirm').addEventListener('click', confirmImport);
+    $('import-modal').addEventListener('click', function(e) {
+        if (e.target === $('import-modal')) closeImport();
+    });
     $('restore-btn').addEventListener('click', syncImport);
     $('export-btn').addEventListener('click', exportIcs);
     document.querySelector('#view-settings').addEventListener('click', function(e) {

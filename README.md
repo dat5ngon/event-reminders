@@ -9,6 +9,7 @@ See what's coming up this week or next month on both the solar and the Vietnames
 - **Vietnamese or English**: the app is in Vietnamese by default and shows dates as dd/mm/yyyy. Change the language or the date format (dd/mm/yyyy, mm/dd/yyyy, yyyy-mm-dd) in Settings.
 - **Upcoming**: events for this week, next week, this month or next month, grouped by day with the lunar date.
 - **My events**: add events that happen once or repeat weekly, monthly or yearly, on lunar or solar dates. Lunar day 30 moves to day 29 in a short month. A yearly lunar event can also repeat in the leap month.
+- **Import from other calendars**: choose an `.ics` file from Google Calendar, iPhone, Outlook or this app. A preview lets you pick events and switch death anniversaries to the lunar calendar; the date you originally entered is converted to its lunar day.
 - **Google Drive backup**: back up and restore your events through [Safe Place](https://dat5ngon.github.io/safe-place/).
 - **Calendar sync**:
   - Subscribe to the built-in dates (no personal data) in Google Calendar, iPhone or Outlook:

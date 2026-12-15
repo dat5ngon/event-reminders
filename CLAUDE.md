@@ -13,6 +13,7 @@ style.css       -- coral on white, light and dark themes via CSS variables, mobi
 lunar.js        -- lunar/solar conversion (Ho Ngoc Duc's algorithm, UTC+7). window.LunarCal
 events.js       -- built-in dates, personal event expansion, validation. window.LunarEvents
 ics.js          -- RFC 5545 export (all-day events, no alarms). window.LunarIcs
+ics-import.js   -- reads .ics files into import candidates (no DOM). window.LunarIcsImport
 sync.js         -- Google Drive backup via SafePlace postMessage
 app.js          -- state, storage, rendering, UI wiring
 holidays.ics    -- generated feed, Vietnamese names (built-ins only, no personal data)
@@ -22,7 +23,7 @@ tests/*.test.mjs         -- Node tests for lunar.js, events.js, ics.js and the f
 .github/workflows/holidays.yml -- monthly rebuild of the feeds
 ```
 
-Scripts load in order: `i18n.js` -> `lunar.js` -> `events.js` -> `ics.js` -> `sync.js` -> `app.js`. The first four are IIFEs that attach to `window` (or `globalThis` under Node), so the tests import the same files the browser runs.
+Scripts load in order: `i18n.js` -> `lunar.js` -> `events.js` -> `ics.js` -> `ics-import.js` -> `sync.js` -> `app.js`. The first five are IIFEs that attach to `window` (or `globalThis` under Node), so the tests import the same files the browser runs.
 
 ### Key concepts
 
@@ -46,6 +47,7 @@ Scripts load in order: `i18n.js` -> `lunar.js` -> `events.js` -> `ics.js` -> `sy
 - **Dialogs**: the event editor (`role="dialog"`) and confirm (`role="alertdialog"`) open with `openModal` and close with `closeModal`, which keep Tab inside the dialog (`trapFocus`) and return focus to the opener.
 - **Today vs selected**: today has a ring (`--accent-strong`), the selected day is filled, Sundays only color the number.
 - **.ics export** (`LunarEvents.exportEntries`, Settings > Download .ics): weekly and solar monthly/yearly events become one entry with an `RRULE` (`rruleFor`), starting on their first date in the export window and repeating past it; `endDate` becomes `UNTIL`. Solar day 29-31 uses `BYMONTHDAY=28..d;BYSETPOS=-1` and Feb 29 yearly uses `BYMONTHDAY=-1`, to match the app's fallback to the month end. Lunar repeats, one-time events and built-ins stay one entry per day (RRULE has no lunar form that Google or Outlook support). Rule strings are cross-checked against python-dateutil; keep `tests/repeat.test.mjs` in step when changing them.
+- **.ics import** (Settings > Nhập tệp .ics, `LunarIcsImport.readIcs`, preview in `renderImport`): the file is read in the browser only (max 2 MB, 500 candidates). Each VEVENT becomes a candidate with a solar form and, except weekly, a lunar form for the same real day; the "Âm lịch" switch picks one. Lunar conversion uses the event's DTSTART, i.e. the year it was entered, which is how a death anniversary saved as a solar date in Google becomes the right lunar date. Titles with "Giỗ"/"Rằm"/"Âm lịch" start switched to lunar. Simple YEARLY/MONTHLY/WEEKLY rules (INTERVAL 1, no COUNT/BYDAY positions) map to repeats, UNTIL to the end date; anything else imports its first date as a one-time event, flagged. This app's own export is recognized by UID: built-ins are skipped, per-date entries of one event are regrouped into a lunar yearly or monthly event. Duplicates (same title and rule after `sanitizeEvent`) start unticked; timed one-off entries too. Cancelled events and changed single occurrences (RECURRENCE-ID) are skipped.
 - **Stable UIDs**: `<kind>-<key or event id>-<YYYYMMDD>@event-reminders`, so re-importing updates rather than duplicates (where the calendar app supports it).
 - **Privacy**: the repo and Pages site are public. Personal events never go into the repo or the feeds.
 
