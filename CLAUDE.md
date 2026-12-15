@@ -7,8 +7,8 @@ Static web app (HTML/CSS/JS) that lists upcoming Vietnamese lunar and solar cale
 ## Architecture
 
 ```
-index.html      -- tabs (Upcoming, My events, Settings), event editor modal, confirm modal, hidden SafePlace iframe
-style.css       -- dark theme with gold accent, mobile-first
+index.html      -- tabs (Calendar, List, My events, Settings), today card, event editor modal, confirm modal, hidden SafePlace iframe
+style.css       -- coral on white, light and dark themes via CSS variables, mobile-first; two-panel calendar from 760px
 lunar.js        -- lunar/solar conversion (Ho Ngoc Duc's algorithm, UTC+7). window.LunarCal
 events.js       -- built-in dates, personal event expansion, validation. window.LunarEvents
 ics.js          -- RFC 5545 export (all-day events, no alarms). window.LunarIcs
@@ -29,6 +29,8 @@ Scripts load in order: `lunar.js` -> `events.js` -> `ics.js` -> `sync.js` -> `ap
 - **No lunar RRULE**: calendar apps cannot repeat by the lunar calendar, so every occurrence is expanded to a concrete solar date. Feeds use a rolling window from the same month last year to the end of the same month 14 years ahead; exports cover this year + 10.
 - **Rules**: lunar day 30 falls back to 29 in a 29-day month; lunar events use the regular month unless `alsoInLeapMonth`; solar Feb 29 becomes Feb 28 in common years. A festival on the 1st or 15th replaces the generic "Mùng 1"/"Rằm" entry.
 - **Data**: `localStorage['event_reminders_data']` = `{ settings: { language, show: { personal, festival, holiday, term, monthly } }, events: [{ id, title, calendar, month, day, alsoInLeapMonth, notes }] }`. Always pass stored or restored data through `LunarEvents.sanitizeData()`.
+- **Views**: Calendar (month grid with lunar day under each date, Monday first, dots for personal/festival/holiday/term, lunar 1st and 15th marked in coral; a coral panel lists the selected day's events), List (this/next week or month as a timeline, next non-monthly event highlighted), My events, Settings. New events from a day panel are prefilled with that day's lunar date.
+- **Device-only keys** (not backed up): `event_reminders_view`, `event_reminders_range`, `event_reminders_theme` (`light`/`dark`, absent = follow the device). An inline script in `<head>` applies the theme before first paint.
 - **Stable UIDs**: `<kind>-<key or event id>-<YYYYMMDD>@event-reminders`, so re-importing updates rather than duplicates (where the calendar app supports it).
 - **Privacy**: the repo and Pages site are public. Personal events never go into the repo or the feeds.
 
@@ -87,3 +89,4 @@ GitHub Pages URL: `https://dat5ngon.github.io/event-reminders/`
 3. **ES5-style** -- `var`, `function`, promise chains, matching the other apps.
 4. **No OAuth here** -- Google Drive goes through the SafePlace iframe.
 5. **After changing lunar.js or events.js**, run the tests and rebuild the feeds.
+6. **Theme**: light background `#f1efed`, white cards, coral accent gradient `#ff8794` to `#ffa7ad`, Roboto/system font, light weight for big headings. The dark theme swaps only the neutrals; the coral stays. Change colors through the CSS variables in `:root`.

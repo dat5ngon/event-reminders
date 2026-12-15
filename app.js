@@ -3,14 +3,22 @@
 
 var STORAGE_KEY = 'event_reminders_data';
 var RANGE_KEY = 'event_reminders_range';
+var VIEW_KEY = 'event_reminders_view';
+var THEME_KEY = 'event_reminders_theme';
 var EXPORT_YEARS = 10;
+var VIEWS = ['calendar', 'list', 'events', 'settings'];
 var RANGES = ['this-week', 'next-week', 'this-month', 'next-month'];
 var MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var WEEKDAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 var CATEGORY_LABELS = { personal: 'My event', festival: 'Festival', holiday: 'Holiday', term: 'Solar term', monthly: 'Lunar day' };
+var DOT_CATEGORIES = ['personal', 'festival', 'holiday', 'term'];
 
 var state = {
     data: null,
+    view: 'calendar',
     range: 'this-week',
+    cal: { year: 0, month: 0, selectedJd: 0 },
     editingId: null
 };
 
@@ -34,6 +42,8 @@ function loadData() {
     state.data = LunarEvents.sanitizeData(raw).data;
     var range = localStorage.getItem(RANGE_KEY);
     if (RANGES.indexOf(range) !== -1) state.range = range;
+    var view = localStorage.getItem(VIEW_KEY);
+    if (VIEWS.indexOf(view) !== -1) state.view = view;
 }
 
 function saveData() {
@@ -52,6 +62,25 @@ function findEventIndex(id) {
 }
 
 // ══════════════════════════════════════════════════════════════
+//  Theme
+// ══════════════════════════════════════════════════════════════
+
+function currentTheme() {
+    var t = localStorage.getItem(THEME_KEY);
+    return t === 'light' || t === 'dark' ? t : 'system';
+}
+
+function applyTheme(theme) {
+    if (theme === 'light' || theme === 'dark') {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem(THEME_KEY, theme);
+    } else {
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.removeItem(THEME_KEY);
+    }
+}
+
+// ══════════════════════════════════════════════════════════════
 //  Dates
 // ══════════════════════════════════════════════════════════════
 
@@ -60,18 +89,18 @@ function todayJd() {
     return LunarCal.jdFromDate(now.getDate(), now.getMonth() + 1, now.getFullYear());
 }
 
-function jdOf(date) {
-    return LunarCal.jdFromDate(date.day, date.month, date.year);
-}
-
 function monthEndJd(year, month) {
-    var next = month === 12 ? { year: year + 1, month: 1 } : { year: year, month: month + 1 };
-    return LunarCal.jdFromDate(1, next.month, next.year) - 1;
+    return month === 12 ? LunarCal.jdFromDate(1, 1, year + 1) - 1 : LunarCal.jdFromDate(1, month + 1, year) - 1;
 }
 
-// Returns { from, to } as Julian day numbers. Weeks start on Monday (JDN % 7 === 0 is a Monday).
+// Weeks start on Monday: JDN % 7 === 0 is a Monday
+function weekdayIndex(jd) {
+    return jd % 7;
+}
+
+// Returns { from, to } as Julian day numbers
 function rangeBounds(range, today) {
-    var weekStart = today - (today % 7);
+    var weekStart = today - weekdayIndex(today);
     var d = LunarCal.jdToDate(today);
     if (range === 'this-week') return { from: weekStart, to: weekStart + 6 };
     if (range === 'next-week') return { from: weekStart + 7, to: weekStart + 13 };
@@ -87,9 +116,10 @@ function rangeBounds(range, today) {
     return { from: LunarCal.jdFromDate(1, month, year), to: monthEndJd(year, month) };
 }
 
-function formatDate(date, withYear) {
-    var weekday = new Date(date.year, date.month - 1, date.day).toLocaleDateString('en-US', { weekday: 'short' });
-    return weekday + ', ' + MONTH_NAMES[date.month - 1] + ' ' + date.day + (withYear ? ', ' + date.year : '');
+function formatDate(jd, withYear) {
+    var date = LunarCal.jdToDate(jd);
+    return WEEKDAY_FULL[weekdayIndex(jd)].substring(0, 3) + ', ' + MONTH_NAMES[date.month - 1] + ' ' + date.day +
+        (withYear ? ', ' + date.year : '');
 }
 
 function formatRange(bounds) {
@@ -99,12 +129,18 @@ function formatRange(bounds) {
     return left + ' - ' + MONTH_NAMES[b.month - 1] + ' ' + b.day + ', ' + b.year;
 }
 
+function ordinal(n) {
+    var mod100 = n % 100;
+    if (mod100 >= 11 && mod100 <= 13) return n + 'th';
+    return n + (['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+}
+
 function relativeDay(jd, today) {
     var diff = jd - today;
     if (diff === 0) return 'Today';
     if (diff === 1) return 'Tomorrow';
     if (diff === -1) return 'Yesterday';
-    return diff > 0 ? 'in ' + diff + ' days' : diff * -1 + ' days ago';
+    return diff > 0 ? 'in ' + diff + ' days' : (-diff) + ' days ago';
 }
 
 function shortLunar(lunar) {
@@ -114,6 +150,14 @@ function shortLunar(lunar) {
 function ruleText(event) {
     if (event.calendar === 'solar') return 'Every year on ' + MONTH_NAMES[event.month - 1] + ' ' + event.day;
     return 'Lunar ' + event.day + '/' + event.month + ' every year' + (event.alsoInLeapMonth ? ', also in the leap month' : '');
+}
+
+function groupByJd(occurrences) {
+    var map = {};
+    occurrences.forEach(function(o) {
+        (map[o.jd] = map[o.jd] || []).push(o);
+    });
+    return map;
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -156,17 +200,132 @@ function showConfirmDialog(title, message, onConfirm, okLabel, danger) {
 }
 
 // ══════════════════════════════════════════════════════════════
-//  Rendering
+//  Rendering: today card
 // ══════════════════════════════════════════════════════════════
 
 function renderToday() {
     var today = todayJd();
     var date = LunarCal.jdToDate(today);
     var lunar = LunarCal.jdToLunar(today);
-    $('today-line').textContent = formatDate(date, true) + '  ·  ' + shortLunar(lunar) + ', ' + LunarCal.canChiYear(lunar.year);
+    $('today-date').textContent = ordinal(date.day) + ' ' + MONTH_FULL[date.month - 1] + ' ' + date.year;
+    $('today-lunar').textContent = WEEKDAY_FULL[weekdayIndex(today)] + '  ·  ' + shortLunar(lunar) + ', ' + LunarCal.canChiYear(lunar.year);
 }
 
-function renderUpcoming() {
+// ══════════════════════════════════════════════════════════════
+//  Rendering: calendar view
+// ══════════════════════════════════════════════════════════════
+
+function buildMonthStrip() {
+    var strip = $('month-strip');
+    MONTH_NAMES.forEach(function(name, i) {
+        var b = el('button', null, name.toUpperCase());
+        b.type = 'button';
+        b.setAttribute('data-month', String(i + 1));
+        strip.appendChild(b);
+    });
+}
+
+function selectDay(jd) {
+    var d = LunarCal.jdToDate(jd);
+    state.cal = { year: d.year, month: d.month, selectedJd: jd };
+    renderCalendar();
+}
+
+// Moves the calendar to another month; keeps today selected if it is in that month, else the 1st
+function showMonth(year, month) {
+    var today = todayJd();
+    var t = LunarCal.jdToDate(today);
+    selectDay(t.year === year && t.month === month ? today : LunarCal.jdFromDate(1, month, year));
+}
+
+function renderCalendar() {
+    var cal = state.cal;
+    var today = todayJd();
+    $('cal-year').textContent = String(cal.year);
+    var months = $('month-strip').children;
+    for (var i = 0; i < months.length; i++) {
+        var active = Number(months[i].getAttribute('data-month')) === cal.month;
+        months[i].classList.toggle('active', active);
+        months[i].setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    var first = LunarCal.jdFromDate(1, cal.month, cal.year);
+    var last = monthEndJd(cal.year, cal.month);
+    var byJd = groupByJd(LunarEvents.occurrences(state.data, first, last));
+    var showMonthly = state.data.settings.show.monthly;
+
+    var grid = $('cal-grid');
+    grid.replaceChildren();
+    for (var b = 0; b < weekdayIndex(first); b++) grid.appendChild(el('span', 'cell blank'));
+
+    for (var jd = first; jd <= last; jd++) {
+        var date = LunarCal.jdToDate(jd);
+        var lunar = LunarCal.jdToLunar(jd);
+        var events = byJd[jd] || [];
+        var cell = el('button', 'cell');
+        cell.type = 'button';
+        cell.setAttribute('data-jd', String(jd));
+        if (weekdayIndex(jd) === 6) cell.classList.add('sunday');
+        if (jd === today) cell.classList.add('today');
+        if (jd === cal.selectedJd) {
+            cell.classList.add('selected');
+            cell.setAttribute('aria-current', 'date');
+        }
+        cell.appendChild(el('span', 'num', String(date.day)));
+        var lunarText = lunar.day === 1 ? lunar.day + '/' + lunar.month + (lunar.leap ? 'N' : '') : String(lunar.day);
+        var marked = showMonthly && (lunar.day === 1 || lunar.day === 15);
+        cell.appendChild(el('span', 'lunar' + (marked ? ' mark' : ''), lunarText));
+
+        var dots = el('span', 'dots');
+        DOT_CATEGORIES.forEach(function(cat) {
+            var has = events.some(function(o) { return o.category === cat; });
+            if (has && dots.children.length < 3) dots.appendChild(el('i', 'cat-' + cat));
+        });
+        cell.appendChild(dots);
+
+        var titles = events.map(function(o) { return o.title; }).join(', ');
+        cell.setAttribute('aria-label', formatDate(jd, true) + ', ' + shortLunar(lunar) + (titles ? ', ' + titles : ''));
+        grid.appendChild(cell);
+    }
+    renderDayPanel(byJd[cal.selectedJd] || []);
+}
+
+function renderDayPanel(events) {
+    var jd = state.cal.selectedJd;
+    var date = LunarCal.jdToDate(jd);
+    var lunar = LunarCal.jdToLunar(jd);
+    var today = todayJd();
+    $('sel-weekday').textContent = jd === today ? 'Today, ' + WEEKDAY_FULL[weekdayIndex(jd)] : WEEKDAY_FULL[weekdayIndex(jd)];
+    $('sel-date').textContent = MONTH_FULL[date.month - 1] + ' ' + ordinal(date.day);
+    $('sel-lunar').textContent = shortLunar(lunar) + ', ' + LunarCal.canChiYear(lunar.year) +
+        (jd !== today ? '  ·  ' + relativeDay(jd, today) : '');
+
+    var list = $('sel-events');
+    list.replaceChildren();
+    if (events.length === 0) {
+        list.appendChild(el('li', 'none', 'No events'));
+        return;
+    }
+    events.forEach(function(o) {
+        var li = el('li');
+        var main = el(o.eventId ? 'button' : 'span', 'title');
+        if (o.eventId) {
+            main.type = 'button';
+            main.setAttribute('data-event-id', o.eventId);
+        }
+        main.appendChild(document.createTextNode(o.title));
+        if (o.notes) main.appendChild(el('span', 'notes', o.notes));
+        li.appendChild(main);
+        li.appendChild(el('span', 'kind', CATEGORY_LABELS[o.category]));
+        list.appendChild(li);
+    });
+}
+
+// ══════════════════════════════════════════════════════════════
+//  Rendering: list view
+// ══════════════════════════════════════════════════════════════
+
+function renderList() {
     var today = todayJd();
     var bounds = rangeBounds(state.range, today);
     var segs = document.querySelectorAll('.seg[data-range]');
@@ -175,7 +334,7 @@ function renderUpcoming() {
         segs[i].classList.toggle('active', active);
         segs[i].setAttribute('aria-pressed', active ? 'true' : 'false');
     }
-    $('range-label').textContent = formatRange(bounds);
+    $('range-label').textContent = 'Upcoming events  ·  ' + formatRange(bounds);
 
     var list = $('upcoming-list');
     list.replaceChildren();
@@ -185,39 +344,46 @@ function renderUpcoming() {
         return;
     }
 
-    var group = null;
     var groupJd = null;
+    var highlighted = false;
     occurrences.forEach(function(o) {
+        var past = o.jd < today;
         if (o.jd !== groupJd) {
             groupJd = o.jd;
-            group = el('div', 'day' + (o.jd < today ? ' past' : '') + (o.jd === today ? ' today' : ''));
-            var head = el('div', 'day-head');
-            head.appendChild(el('span', 'day-date', formatDate(o.date, false)));
-            head.appendChild(el('span', 'day-rel', relativeDay(o.jd, today)));
-            head.appendChild(el('span', 'day-lunar', shortLunar(o.lunar)));
-            group.appendChild(head);
-            list.appendChild(group);
+            var head = el('div', 'tl-day' + (past ? ' past' : ''));
+            head.appendChild(el('span', 'd', formatDate(o.jd, false)));
+            head.appendChild(el('span', 'rel', relativeDay(o.jd, today)));
+            head.appendChild(el('span', null, shortLunar(o.lunar)));
+            list.appendChild(head);
         }
-        var item = el(o.eventId ? 'button' : 'div', 'occ cat-' + o.category);
+        var item = el(o.eventId ? 'button' : 'div', 'tl-item' + (o.category === 'monthly' ? ' cat-monthly-row' : '') + (past ? ' past' : ''));
         if (o.eventId) {
             item.type = 'button';
             item.setAttribute('data-event-id', o.eventId);
         }
-        item.appendChild(el('span', 'dot'));
-        var body = el('span', 'occ-body');
-        body.appendChild(el('span', 'occ-title', o.title));
-        if (o.notes) body.appendChild(el('span', 'occ-notes', o.notes));
+        // Highlight the next personal or festival event, like a "next up" marker
+        if (!highlighted && !past && o.category !== 'monthly') {
+            item.classList.add('highlight');
+            highlighted = true;
+        }
+        item.appendChild(el('i', 'dot cat-' + o.category));
+        var body = el('span', 'tl-body');
+        body.appendChild(el('span', 'tl-title', o.title));
+        body.appendChild(el('span', 'tl-sub', o.notes || CATEGORY_LABELS[o.category]));
         item.appendChild(body);
-        item.appendChild(el('span', 'occ-cat', CATEGORY_LABELS[o.category]));
-        group.appendChild(item);
+        list.appendChild(item);
     });
 }
+
+// ══════════════════════════════════════════════════════════════
+//  Rendering: my events, settings
+// ══════════════════════════════════════════════════════════════
 
 function renderEvents() {
     var list = $('event-list');
     list.replaceChildren();
     if (state.data.events.length === 0) {
-        list.appendChild(el('p', 'empty', 'No events yet. Add death anniversaries, birthdays and other dates you want to remember.'));
+        list.appendChild(el('p', 'empty', 'No events yet. Tap + to add death anniversaries, birthdays and other dates.'));
         return;
     }
     var today = todayJd();
@@ -228,16 +394,18 @@ function renderEvents() {
         return (a.next ? a.next.jd : Infinity) - (b.next ? b.next.jd : Infinity);
     });
     rows.forEach(function(row) {
-        var card = el('button', 'event-card');
-        card.type = 'button';
-        card.setAttribute('data-event-id', row.event.id);
-        card.appendChild(el('span', 'event-title', row.event.title));
-        card.appendChild(el('span', 'event-rule', ruleText(row.event)));
-        var nextText = row.next
-            ? 'Next: ' + formatDate(row.next.date, true) + ' (' + relativeDay(row.next.jd, today) + ')'
-            : 'No date in the next year';
-        card.appendChild(el('span', 'event-next', nextText));
-        list.appendChild(card);
+        var item = el('button', 'event-row');
+        item.type = 'button';
+        item.setAttribute('data-event-id', row.event.id);
+        item.appendChild(el('i', 'dot cat-personal'));
+        var body = el('span');
+        body.appendChild(el('span', 'event-title', row.event.title));
+        body.appendChild(el('span', 'event-rule', ruleText(row.event)));
+        body.appendChild(el('span', 'event-next', row.next
+            ? 'Next: ' + formatDate(row.next.jd, true) + ' (' + relativeDay(row.next.jd, today) + ')'
+            : 'No date in the next year'));
+        item.appendChild(body);
+        list.appendChild(item);
     });
 }
 
@@ -247,27 +415,33 @@ function renderSettings() {
         boxes[i].checked = state.data.settings.show[boxes[i].getAttribute('data-show')];
     }
     $('language-select').value = state.data.settings.language;
+    $('theme-select').value = currentTheme();
     $('feed-vi').textContent = new URL('holidays.ics', location.href).href;
     $('feed-en').textContent = new URL('holidays-en.ics', location.href).href;
 }
 
+// Re-renders everything that depends on events or settings
 function renderAll() {
     renderToday();
-    renderUpcoming();
+    renderCalendar();
+    renderList();
     renderEvents();
     renderSettings();
 }
 
 function showView(name) {
+    state.view = name;
+    localStorage.setItem(VIEW_KEY, name);
     var tabs = document.querySelectorAll('.tab');
     for (var i = 0; i < tabs.length; i++) {
         var active = tabs[i].getAttribute('data-view') === name;
         tabs[i].classList.toggle('active', active);
         tabs[i].setAttribute('aria-selected', active ? 'true' : 'false');
     }
-    ['upcoming', 'events', 'settings'].forEach(function(v) {
+    VIEWS.forEach(function(v) {
         $('view-' + v).hidden = v !== name;
     });
+    $('today-card').hidden = name !== 'list' && name !== 'events';
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -309,40 +483,54 @@ function refreshEditorOptions(day, month) {
     updateEditorPreview();
 }
 
-function editorEvent() {
-    return LunarEvents.sanitizeEvent({
-        id: state.editingId || 'preview',
-        title: $('ev-title').value || 'preview',
+function editorFields(id) {
+    return {
+        id: id,
+        title: $('ev-title').value,
         calendar: selectedCalendar(),
         month: Number($('ev-month').value),
         day: Number($('ev-day').value),
         alsoInLeapMonth: $('ev-leap').checked,
         notes: $('ev-notes').value
-    });
+    };
 }
 
 function updateEditorPreview() {
-    var event = editorEvent();
-    var next = event ? LunarEvents.nextOccurrence(event, todayJd()) : null;
+    var fields = editorFields(state.editingId || 'preview');
+    fields.title = fields.title || 'preview';
+    var event = LunarEvents.sanitizeEvent(fields);
+    var today = todayJd();
+    var next = event ? LunarEvents.nextOccurrence(event, today) : null;
     $('ev-preview').textContent = next
-        ? 'Next: ' + formatDate(next.date, true) + ' (' + relativeDay(next.jd, todayJd()) + ')' +
+        ? 'Next: ' + formatDate(next.jd, true) + ' (' + relativeDay(next.jd, today) + ')' +
           (event.calendar === 'solar' ? ', ' + shortLunar(next.lunar) : '')
         : '';
 }
 
-function openEditor(id) {
+// Opens the editor for an existing event, or for a new one prefilled with the lunar date of forJd
+function openEditor(id, forJd) {
     var event = id ? state.data.events[findEventIndex(id)] : null;
+    var calendar = event ? event.calendar : 'lunar';
+    var day = 1;
+    var month = 1;
+    if (event) {
+        day = event.day;
+        month = event.month;
+    } else if (forJd) {
+        var lunar = LunarCal.jdToLunar(forJd);
+        day = lunar.day;
+        month = lunar.month;
+    }
     state.editingId = event ? event.id : null;
     $('event-modal-title').textContent = event ? 'Edit event' : 'Add event';
     $('ev-title').value = event ? event.title : '';
     $('ev-notes').value = event ? event.notes : '';
     $('ev-leap').checked = event ? event.alsoInLeapMonth : false;
-    var calendar = event ? event.calendar : 'lunar';
     var radios = document.querySelectorAll('input[name="ev-calendar"]');
     for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === calendar;
     $('ev-delete').hidden = !event;
     $('ev-error').textContent = '';
-    refreshEditorOptions(event ? event.day : 1, event ? event.month : 1);
+    refreshEditorOptions(day, month);
     $('event-modal').hidden = false;
     $('ev-title').focus();
 }
@@ -359,15 +547,7 @@ function saveEditor(e) {
         $('ev-title').focus();
         return;
     }
-    var event = LunarEvents.sanitizeEvent({
-        id: state.editingId || LunarEvents.newEventId(),
-        title: $('ev-title').value,
-        calendar: selectedCalendar(),
-        month: Number($('ev-month').value),
-        day: Number($('ev-day').value),
-        alsoInLeapMonth: $('ev-leap').checked,
-        notes: $('ev-notes').value
-    });
+    var event = LunarEvents.sanitizeEvent(editorFields(state.editingId || LunarEvents.newEventId()));
     if (!event) {
         $('ev-error').textContent = 'Check the title and date.';
         return;
@@ -377,8 +557,7 @@ function saveEditor(e) {
     else state.data.events[index] = event;
     saveData();
     closeEditor();
-    renderUpcoming();
-    renderEvents();
+    renderAll();
     showToast('Saved "' + event.title + '"', 'success');
 }
 
@@ -390,8 +569,7 @@ function deleteEditing() {
         state.data.events.splice(findEventIndex(event.id), 1);
         saveData();
         closeEditor();
-        renderUpcoming();
-        renderEvents();
+        renderAll();
         showToast('Deleted "' + event.title + '"');
     }, 'Delete', true);
 }
@@ -449,30 +627,52 @@ function copyText(id) {
 //  Wiring
 // ══════════════════════════════════════════════════════════════
 
+function onEventClick(e) {
+    var target = e.target.closest('[data-event-id]');
+    if (target) openEditor(target.getAttribute('data-event-id'));
+}
+
 function wireEvents() {
     document.querySelector('.tabs').addEventListener('click', function(e) {
         var tab = e.target.closest('.tab');
         if (tab) showView(tab.getAttribute('data-view'));
     });
 
-    document.querySelector('#view-upcoming .segmented').addEventListener('click', function(e) {
+    // Calendar
+    $('cal-grid').addEventListener('click', function(e) {
+        var cell = e.target.closest('.cell[data-jd]');
+        if (cell) selectDay(Number(cell.getAttribute('data-jd')));
+    });
+    $('month-strip').addEventListener('click', function(e) {
+        var b = e.target.closest('[data-month]');
+        if (b) showMonth(state.cal.year, Number(b.getAttribute('data-month')));
+    });
+    $('year-prev').addEventListener('click', function() { showMonth(state.cal.year - 1, state.cal.month); });
+    $('year-next').addEventListener('click', function() { showMonth(state.cal.year + 1, state.cal.month); });
+    $('today-btn').addEventListener('click', function() { selectDay(todayJd()); });
+    $('sel-events').addEventListener('click', onEventClick);
+
+    // List
+    document.querySelector('#view-list .segmented').addEventListener('click', function(e) {
         var seg = e.target.closest('.seg');
         if (!seg) return;
         state.range = seg.getAttribute('data-range');
         localStorage.setItem(RANGE_KEY, state.range);
-        renderUpcoming();
+        renderList();
     });
+    $('upcoming-list').addEventListener('click', onEventClick);
+    $('event-list').addEventListener('click', onEventClick);
 
-    $('upcoming-list').addEventListener('click', function(e) {
-        var item = e.target.closest('[data-event-id]');
-        if (item) openEditor(item.getAttribute('data-event-id'));
-    });
-    $('event-list').addEventListener('click', function(e) {
-        var card = e.target.closest('[data-event-id]');
-        if (card) openEditor(card.getAttribute('data-event-id'));
-    });
-    $('add-event-btn').addEventListener('click', function() { openEditor(null); });
+    // Add buttons: today card adds for today, day panel for the selected day
+    var adds = document.querySelectorAll('[data-add-event]');
+    for (var a = 0; a < adds.length; a++) {
+        adds[a].addEventListener('click', function(e) {
+            var inPanel = e.currentTarget.classList.contains('panel-add');
+            openEditor(null, inPanel ? state.cal.selectedJd : todayJd());
+        });
+    }
 
+    // Editor
     $('event-form').addEventListener('submit', saveEditor);
     $('ev-cancel').addEventListener('click', closeEditor);
     $('ev-delete').addEventListener('click', deleteEditing);
@@ -487,7 +687,6 @@ function wireEvents() {
     });
     $('ev-day').addEventListener('change', updateEditorPreview);
     $('ev-leap').addEventListener('change', updateEditorPreview);
-
     $('event-modal').addEventListener('click', function(e) {
         if (e.target === $('event-modal')) closeEditor();
     });
@@ -497,20 +696,23 @@ function wireEvents() {
         else if (!$('event-modal').hidden) closeEditor();
     });
 
+    // Settings
     var boxes = document.querySelectorAll('input[data-show]');
     for (var j = 0; j < boxes.length; j++) {
         boxes[j].addEventListener('change', function(e) {
             state.data.settings.show[e.target.getAttribute('data-show')] = e.target.checked;
             saveData();
-            renderUpcoming();
+            renderAll();
         });
     }
     $('language-select').addEventListener('change', function(e) {
         state.data.settings.language = e.target.value === 'en' ? 'en' : 'vi';
         saveData();
-        renderUpcoming();
+        renderAll();
     });
-
+    $('theme-select').addEventListener('change', function(e) {
+        applyTheme(e.target.value);
+    });
     $('backup-btn').addEventListener('click', syncExport);
     $('restore-btn').addEventListener('click', syncImport);
     $('export-btn').addEventListener('click', exportIcs);
@@ -523,15 +725,20 @@ function wireEvents() {
     document.addEventListener('visibilitychange', function() {
         if (!document.hidden) {
             renderToday();
-            renderUpcoming();
+            renderCalendar();
+            renderList();
         }
     });
 }
 
 function init() {
     loadData();
+    buildMonthStrip();
+    var today = LunarCal.jdToDate(todayJd());
+    state.cal = { year: today.year, month: today.month, selectedJd: todayJd() };
     wireEvents();
     renderAll();
+    showView(state.view);
 }
 
 init();

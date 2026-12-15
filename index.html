@@ -4,86 +4,151 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Event Reminders</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23d4a853'/%3E%3Ccircle cx='21' cy='12' r='11' fill='%23121214'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='26' height='24' rx='5' fill='%23ff8a95'/%3E%3Crect x='3' y='5' width='26' height='7' rx='3' fill='%23f06e7b'/%3E%3Ccircle cx='16' cy='20' r='4' fill='%23fff'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="style.css">
+    <script>
+        // Apply the saved theme before first paint to avoid a flash
+        (function() {
+            var t = localStorage.getItem('event_reminders_theme');
+            if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
 </head>
 <body>
-    <header class="app-header">
-        <h1>Event Reminders</h1>
-        <p id="today-line" class="today-line"></p>
-    </header>
+    <div class="app">
+        <header class="app-header">
+            <h1>Event Reminders</h1>
+            <p class="subtitle">Solar &amp; lunar calendar</p>
+        </header>
 
-    <nav class="tabs" role="tablist">
-        <button type="button" class="tab active" role="tab" data-view="upcoming" aria-selected="true">Upcoming</button>
-        <button type="button" class="tab" role="tab" data-view="events" aria-selected="false">My events</button>
-        <button type="button" class="tab" role="tab" data-view="settings" aria-selected="false">Settings</button>
-    </nav>
+        <nav class="tabs" role="tablist">
+            <button type="button" class="tab" role="tab" data-view="calendar">Calendar</button>
+            <button type="button" class="tab" role="tab" data-view="list">List</button>
+            <button type="button" class="tab" role="tab" data-view="events">My events</button>
+            <button type="button" class="tab" role="tab" data-view="settings">Settings</button>
+        </nav>
 
-    <main>
-        <!-- Upcoming -->
-        <section id="view-upcoming" class="view" role="tabpanel">
-            <div class="segmented" role="group" aria-label="Range">
-                <button type="button" class="seg" data-range="this-week">This week</button>
-                <button type="button" class="seg" data-range="next-week">Next week</button>
-                <button type="button" class="seg" data-range="this-month">This month</button>
-                <button type="button" class="seg" data-range="next-month">Next month</button>
+        <!-- Today card (List and My events views) -->
+        <section id="today-card" class="today-card">
+            <div>
+                <p class="today-label">Today</p>
+                <p id="today-date" class="today-date"></p>
+                <p id="today-lunar" class="today-lunar"></p>
             </div>
-            <p id="range-label" class="range-label"></p>
-            <div id="upcoming-list" class="day-list"></div>
+            <button type="button" class="fab" data-add-event aria-label="Add event">+</button>
         </section>
 
-        <!-- My events -->
-        <section id="view-events" class="view" role="tabpanel" hidden>
-            <div class="toolbar">
-                <button type="button" id="add-event-btn" class="btn btn-primary">+ Add event</button>
-            </div>
-            <div id="event-list" class="event-list"></div>
-        </section>
-
-        <!-- Settings -->
-        <section id="view-settings" class="view" role="tabpanel" hidden>
-            <div class="card">
-                <h2>Show</h2>
-                <label class="check"><input type="checkbox" data-show="personal"> My events</label>
-                <label class="check"><input type="checkbox" data-show="festival"> Lunar festivals (Tết, Trung Thu, Vu Lan...)</label>
-                <label class="check"><input type="checkbox" data-show="monthly"> Lunar 1st and 15th (Mùng 1, Rằm)</label>
-                <label class="check"><input type="checkbox" data-show="holiday"> Solar holidays</label>
-                <label class="check"><input type="checkbox" data-show="term"> Thanh Minh</label>
-                <label class="field">Built-in event names
-                    <select id="language-select">
-                        <option value="vi">Tiếng Việt</option>
-                        <option value="en">English</option>
-                    </select>
-                </label>
-            </div>
-
-            <div class="card">
-                <h2>Google Drive backup</h2>
-                <p class="hint">Saves your events and settings to <code>SafePlace/event-reminders/events.json</code>. Sign in to Safe Place first.</p>
-                <div class="row">
-                    <button type="button" id="backup-btn" class="btn">Back up</button>
-                    <button type="button" id="restore-btn" class="btn">Restore</button>
+        <main>
+            <!-- Calendar -->
+            <section id="view-calendar" class="view" role="tabpanel">
+                <div class="cal-card">
+                    <aside class="day-panel">
+                        <div class="day-panel-head">
+                            <p id="sel-weekday" class="sel-weekday"></p>
+                            <p id="sel-date" class="sel-date"></p>
+                            <p id="sel-lunar" class="sel-lunar"></p>
+                        </div>
+                        <ul id="sel-events" class="sel-events"></ul>
+                        <button type="button" class="panel-add" data-add-event>+ Add event on this day</button>
+                    </aside>
+                    <div class="month-panel">
+                        <div class="year-row">
+                            <button type="button" id="today-btn" class="link-btn">Today</button>
+                            <div class="year-nav">
+                                <button type="button" id="year-prev" class="icon-btn" aria-label="Previous year">&#8249;</button>
+                                <span id="cal-year" class="cal-year"></span>
+                                <button type="button" id="year-next" class="icon-btn" aria-label="Next year">&#8250;</button>
+                            </div>
+                        </div>
+                        <div id="month-strip" class="month-strip" role="group" aria-label="Month"></div>
+                        <div class="weekdays" aria-hidden="true">
+                            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+                        </div>
+                        <div id="cal-grid" class="cal-grid" role="grid"></div>
+                        <div class="legend" aria-hidden="true">
+                            <span><i class="dot cat-personal"></i>My event</span>
+                            <span><i class="dot cat-festival"></i>Festival</span>
+                            <span><i class="dot cat-holiday"></i>Holiday</span>
+                            <span><i class="lunar-mark">1 15</i>Mùng 1, Rằm</span>
+                        </div>
+                    </div>
                 </div>
-            </div>
+            </section>
 
-            <div class="card">
-                <h2>Add to your phone or PC calendar</h2>
-                <p class="hint"><strong>Holidays and lunar days</strong> (no personal data): subscribe once and the calendar stays up to date.</p>
-                <div class="copy-row">
-                    <code id="feed-vi"></code>
-                    <button type="button" class="btn btn-small" data-copy="feed-vi">Copy</button>
+            <!-- List -->
+            <section id="view-list" class="view" role="tabpanel" hidden>
+                <div class="segmented" role="group" aria-label="Range">
+                    <button type="button" class="seg" data-range="this-week">This week</button>
+                    <button type="button" class="seg" data-range="next-week">Next week</button>
+                    <button type="button" class="seg" data-range="this-month">This month</button>
+                    <button type="button" class="seg" data-range="next-month">Next month</button>
                 </div>
-                <div class="copy-row">
-                    <code id="feed-en"></code>
-                    <button type="button" class="btn btn-small" data-copy="feed-en">Copy</button>
+                <p id="range-label" class="section-label"></p>
+                <div id="upcoming-list" class="timeline"></div>
+            </section>
+
+            <!-- My events -->
+            <section id="view-events" class="view" role="tabpanel" hidden>
+                <p class="section-label">Repeats every year</p>
+                <div id="event-list" class="event-list"></div>
+            </section>
+
+            <!-- Settings -->
+            <section id="view-settings" class="view" role="tabpanel" hidden>
+                <div class="card">
+                    <h2>Appearance</h2>
+                    <label class="field">Theme
+                        <select id="theme-select">
+                            <option value="system">Same as device</option>
+                            <option value="light">Light</option>
+                            <option value="dark">Dark</option>
+                        </select>
+                    </label>
+                    <label class="field">Built-in event names
+                        <select id="language-select">
+                            <option value="vi">Tiếng Việt</option>
+                            <option value="en">English</option>
+                        </select>
+                    </label>
                 </div>
-                <p class="hint">Google Calendar (web): Other calendars, From URL. iPhone: Settings, Calendar, Accounts, Add Subscribed Calendar. Outlook: Add calendar, Subscribe from web.</p>
-                <p class="hint"><strong>My events</strong>: download a file and import it. Import again after you change events.</p>
-                <label class="check"><input type="checkbox" id="export-builtins"> Also include holidays and lunar days (skip if you subscribed above)</label>
-                <button type="button" id="export-btn" class="btn btn-primary">Download .ics</button>
-            </div>
-        </section>
-    </main>
+
+                <div class="card">
+                    <h2>Show</h2>
+                    <label class="check"><input type="checkbox" data-show="personal"> My events</label>
+                    <label class="check"><input type="checkbox" data-show="festival"> Lunar festivals (Tết, Trung Thu, Vu Lan...)</label>
+                    <label class="check"><input type="checkbox" data-show="monthly"> Lunar 1st and 15th (Mùng 1, Rằm)</label>
+                    <label class="check"><input type="checkbox" data-show="holiday"> Solar holidays</label>
+                    <label class="check"><input type="checkbox" data-show="term"> Thanh Minh</label>
+                </div>
+
+                <div class="card">
+                    <h2>Google Drive backup</h2>
+                    <p class="hint">Saves your events and settings to <code>SafePlace/event-reminders/events.json</code>. Sign in to Safe Place first.</p>
+                    <div class="row">
+                        <button type="button" id="backup-btn" class="btn">Back up</button>
+                        <button type="button" id="restore-btn" class="btn">Restore</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Add to your phone or PC calendar</h2>
+                    <p class="hint"><strong>Holidays and lunar days</strong> (no personal data): subscribe once and the calendar stays up to date.</p>
+                    <div class="copy-row">
+                        <code id="feed-vi"></code>
+                        <button type="button" class="btn btn-small" data-copy="feed-vi">Copy</button>
+                    </div>
+                    <div class="copy-row">
+                        <code id="feed-en"></code>
+                        <button type="button" class="btn btn-small" data-copy="feed-en">Copy</button>
+                    </div>
+                    <p class="hint">Google Calendar (web): Other calendars, From URL. iPhone: Settings, Calendar, Accounts, Add Subscribed Calendar. Outlook: Add calendar, Subscribe from web.</p>
+                    <p class="hint"><strong>My events</strong>: download a file and import it. Import again after you change events.</p>
+                    <label class="check"><input type="checkbox" id="export-builtins"> Also include holidays and lunar days (skip if you subscribed above)</label>
+                    <button type="button" id="export-btn" class="btn btn-primary">Download .ics</button>
+                </div>
+            </section>
+        </main>
+    </div>
 
     <!-- Event editor -->
     <div id="event-modal" class="modal" hidden>
