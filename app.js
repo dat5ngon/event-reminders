@@ -6,7 +6,6 @@ var RANGE_KEY = 'event_reminders_range';
 var VIEW_KEY = 'event_reminders_view';
 var THEME_KEY = 'event_reminders_theme';
 var ACCENT_KEY = 'event_reminders_accent';
-var DEFAULT_ACCENT = '#ff8794';
 // Preset order matches I18n list 'swatchNames'
 var ACCENT_PRESETS = ['#ff8794', '#e8577e', '#ff9a5a', '#e6b340', '#4cb38a', '#2ab3b1', '#4d8df5', '#9b6ad8', '#6b7a8f'];
 var EXPORT_YEARS = 10;
@@ -101,13 +100,10 @@ function currentAccent() {
 // Applies and saves the theme color; the default is stored as "no override"
 function setAccent(hex) {
     hex = String(hex).toLowerCase();
-    if (!applyAccentColor(hex)) return;
-    if (hex === DEFAULT_ACCENT) {
-        localStorage.removeItem(ACCENT_KEY);
-        applyAccentColor(null);
-    } else {
-        localStorage.setItem(ACCENT_KEY, hex);
-    }
+    if (!/^#[0-9a-f]{6}$/.test(hex)) return;
+    applyAccentColor(hex);
+    if (hex === DEFAULT_ACCENT) localStorage.removeItem(ACCENT_KEY);
+    else localStorage.setItem(ACCENT_KEY, hex);
     renderAccent();
 }
 
@@ -272,6 +268,46 @@ function showToast(msg, type) {
     }, 3500);
 }
 
+// Open dialogs, innermost last, with the element that had focus before each opened
+var modalStack = [];
+
+function openModal(modal, focusTarget) {
+    modalStack.push({ modal: modal, opener: document.activeElement });
+    modal.hidden = false;
+    focusTarget.focus();
+}
+
+// Hides the dialog and returns focus to whatever opened it, if that is still on screen
+function closeModal(modal) {
+    modal.hidden = true;
+    for (var i = modalStack.length - 1; i >= 0; i--) {
+        if (modalStack[i].modal !== modal) continue;
+        var opener = modalStack.splice(i, 1)[0].opener;
+        if (opener && document.contains(opener) && opener.getClientRects().length) opener.focus();
+        return;
+    }
+}
+
+// Keeps Tab and Shift+Tab inside the innermost open dialog
+function trapFocus(e) {
+    if (e.key !== 'Tab' || modalStack.length === 0) return;
+    var card = modalStack[modalStack.length - 1].modal.querySelector('.modal-card');
+    var focusables = Array.prototype.filter.call(
+        card.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+        function(node) { return !node.disabled && node.getClientRects().length > 0; }
+    );
+    if (focusables.length === 0) return;
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !card.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !card.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+    }
+}
+
 function showConfirmDialog(title, message, onConfirm, okLabel, danger) {
     var modal = $('confirm-modal');
     $('confirm-title').textContent = title;
@@ -280,14 +316,13 @@ function showConfirmDialog(title, message, onConfirm, okLabel, danger) {
     ok.textContent = okLabel || t('ok');
     ok.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
     ok.onclick = function() {
-        modal.hidden = true;
+        closeModal(modal);
         if (onConfirm) onConfirm();
     };
     $('confirm-cancel-btn').onclick = function() {
-        modal.hidden = true;
+        closeModal(modal);
     };
-    modal.hidden = false;
-    ok.focus();
+    openModal(modal, ok);
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -826,12 +861,11 @@ function openEditor(id, forJd) {
     $('ev-delete').hidden = !event;
     $('ev-error').textContent = '';
     refreshEditorOptions(values);
-    $('event-modal').hidden = false;
-    $('ev-title').focus();
+    openModal($('event-modal'), $('ev-title'));
 }
 
 function closeEditor() {
-    $('event-modal').hidden = true;
+    closeModal($('event-modal'));
     state.editingId = null;
 }
 
@@ -1007,9 +1041,10 @@ function wireEvents() {
     $('event-modal').addEventListener('click', function(e) {
         if (e.target === $('event-modal')) closeEditor();
     });
+    document.addEventListener('keydown', trapFocus);
     document.addEventListener('keydown', function(e) {
         if (e.key !== 'Escape') return;
-        if (!$('confirm-modal').hidden) $('confirm-modal').hidden = true;
+        if (!$('confirm-modal').hidden) closeModal($('confirm-modal'));
         else if (!$('event-modal').hidden) closeEditor();
     });
 

@@ -6,19 +6,24 @@
     --surface-2: #f6f5f4;
     --border: #e6e3e1;
     --text: #2d2f33;
-    --muted: #9a9a9e;
-    --faint: #c4c3c6;
-    /* Theme color: Settings sets --accent (and --on-accent for light colors); the rest derive from it */
+    /* Greys reach WCAG AA 4.5:1 on white cards (muted also on --bg) */
+    --muted: #6b6b70;
+    --faint: #737378;
+    /* Theme color: applyAccentColor() in index.html sets these per chosen color so text reaches 4.5:1;
+       the values here are the default coral. Use --accent only for decoration, never behind or as text. */
     --accent: #ff8794;
     --on-accent: #ffffff;
-    --accent-strong: color-mix(in srgb, var(--accent) 82%, #000000);
-    --accent-light: color-mix(in srgb, var(--accent) 72%, #ffffff);
-    --accent-grad: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+    --accent-fill: #ad5c65;
+    --accent-fill-grad: linear-gradient(135deg, #995159 0%, #ad5c65 100%);
+    --accent-chip: rgba(0, 0, 0, 0.2);
+    --accent-text-light: #ad5c65;
+    --accent-text-dark: #ff98a3;
+    --accent-strong: var(--accent-text-light);
     --accent-glow: color-mix(in srgb, var(--accent) 45%, transparent);
     --festival: #e5484d;
     --holiday: #f0a23b;
     --term: #5fb48a;
-    --personal: var(--accent);
+    --personal: var(--accent-strong);
     --shadow: 0 10px 30px rgba(60, 40, 40, 0.08);
     --shadow-accent: 0 12px 28px color-mix(in srgb, var(--accent) 35%, transparent);
     --radius: 6px;
@@ -32,11 +37,11 @@
         --surface-2: #525254;
         --border: #59595c;
         --text: #f3f3f3;
-        --muted: #b0b0b4;
-        --faint: #7d7d81;
+        --muted: #c4c4c8;
+        --faint: #b8b8bc;
         --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
         --shadow-accent: 0 12px 28px rgba(0, 0, 0, 0.35);
-        --accent-strong: color-mix(in srgb, var(--accent) 80%, #ffffff);
+        --accent-strong: var(--accent-text-dark);
         color-scheme: dark;
     }
 }
@@ -47,11 +52,11 @@
     --surface-2: #525254;
     --border: #59595c;
     --text: #f3f3f3;
-    --muted: #b0b0b4;
-    --faint: #7d7d81;
+    --muted: #c4c4c8;
+    --faint: #b8b8bc;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     --shadow-accent: 0 12px 28px rgba(0, 0, 0, 0.35);
-    --accent-strong: color-mix(in srgb, var(--accent) 80%, #ffffff);
+    --accent-strong: var(--accent-text-dark);
     color-scheme: dark;
 }
 
@@ -115,7 +120,7 @@ button { font: inherit; color: inherit; }
 
 .tab.active {
     color: var(--text);
-    border-bottom-color: var(--accent);
+    border-bottom-color: var(--accent-strong);
 }
 
 /* Today card */
@@ -124,7 +129,7 @@ button { font: inherit; color: inherit; }
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    background: var(--accent-grad);
+    background: var(--accent-fill-grad);
     color: var(--on-accent);
     border-radius: var(--radius);
     padding: 1.4rem 1.5rem;
@@ -133,9 +138,9 @@ button { font: inherit; color: inherit; }
 }
 
 .today-card p { margin: 0; }
-.today-label { font-size: 0.9rem; opacity: 0.95; }
+.today-label { font-size: 0.9rem; }
 .today-date { font-size: 1.3rem; margin-top: 0.55rem !important; }
-.today-lunar { font-size: 0.9rem; opacity: 0.9; margin-top: 0.2rem !important; }
+.today-lunar { font-size: 0.9rem; margin-top: 0.2rem !important; }
 
 .fab {
     width: 44px;
@@ -144,7 +149,7 @@ button { font: inherit; color: inherit; }
     border-radius: 50%;
     border: none;
     background: #ffffff;
-    color: var(--accent-strong);
+    color: var(--accent-text-light); /* always on white, also in dark mode */
     font-size: 1.6rem;
     line-height: 1;
     cursor: pointer;
@@ -168,7 +173,7 @@ button { font: inherit; color: inherit; }
 }
 
 .day-panel {
-    background: var(--accent-grad);
+    background: var(--accent-fill-grad);
     color: var(--on-accent);
     padding: 1.5rem;
     display: flex;
@@ -184,7 +189,7 @@ button { font: inherit; color: inherit; }
     letter-spacing: 0.5px;
     line-height: 1.2;
 }
-.sel-lunar { margin-top: 0.5rem !important; opacity: 0.9; font-size: 0.92rem; }
+.sel-lunar { margin-top: 0.5rem !important; font-size: 0.92rem; }
 
 .sel-events {
     list-style: none;
@@ -201,7 +206,7 @@ button { font: inherit; color: inherit; }
     border-bottom: 1px solid rgba(255, 255, 255, 0.45);
 }
 
-.sel-events li.none { border-bottom: none; opacity: 0.85; }
+.sel-events li.none { border-bottom: none; }
 .sel-events button {
     background: none;
     border: none;
@@ -210,15 +215,14 @@ button { font: inherit; color: inherit; }
     cursor: pointer;
     color: inherit;
 }
-.sel-events .kind { font-size: 0.78rem; opacity: 0.85; white-space: nowrap; }
-.sel-events .notes { display: block; font-size: 0.82rem; opacity: 0.85; white-space: pre-line; }
+.sel-events .kind { font-size: 0.78rem; white-space: nowrap; }
+.sel-events .notes { display: block; font-size: 0.82rem; white-space: pre-line; }
 
 .later-label {
     margin: 1.5rem 0 0.25rem;
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    opacity: 0.85;
 }
 .later-label:empty { display: none; }
 
@@ -246,22 +250,22 @@ button { font: inherit; color: inherit; }
 .later-item:hover .later-title { text-decoration: underline; }
 .later-main { display: flex; flex-direction: column; min-width: 0; }
 .later-title { font-size: 0.95rem; }
-.later-date { font-size: 0.78rem; opacity: 0.85; }
+.later-date { font-size: 0.78rem; }
 .later-rel {
     flex-shrink: 0;
     font-size: 0.78rem;
-    background: rgba(255, 255, 255, 0.22);
+    background: var(--accent-chip);
     border-radius: 10px;
     padding: 0.15rem 0.55rem;
     white-space: nowrap;
 }
-.later-item.minor { opacity: 0.8; }
+.later-item.minor .later-title { font-weight: 300; }
 
 .panel-add {
     align-self: flex-start;
     margin-top: 1rem;
-    background: rgba(255, 255, 255, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.6);
+    background: var(--accent-chip);
+    border: 1px solid color-mix(in srgb, var(--on-accent) 60%, transparent);
     color: var(--on-accent);
     border-radius: 20px;
     padding: 0.45rem 1rem;
@@ -356,17 +360,17 @@ button { font: inherit; color: inherit; }
 .cell.blank { visibility: hidden; pointer-events: none; }
 
 .cell .num { font-size: 0.98rem; }
-.cell .lunar { font-size: 0.66rem; color: var(--faint); }
+.cell .lunar { font-size: 0.74rem; color: var(--faint); }
 .cell .lunar.mark { color: var(--accent-strong); font-weight: 700; }
 .cell.sunday .num { color: var(--accent-strong); }
 
-.cell.today .num {
-    color: var(--accent-strong);
-    font-weight: 700;
-}
+/* Today: a ring, so it differs from Sundays (accent number) and from the selected day (filled) */
+.cell.today { box-shadow: inset 0 0 0 2px var(--accent-strong); }
+.cell.today .num { color: var(--text); }
+.cell.today.selected { box-shadow: inset 0 0 0 2px var(--on-accent), 0 6px 14px var(--accent-glow); }
 
 .cell.selected {
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--on-accent);
     box-shadow: 0 6px 14px var(--accent-glow);
 }
@@ -421,7 +425,7 @@ button { font: inherit; color: inherit; }
 }
 
 .seg.active, .seg-radio:has(input:checked) {
-    background: var(--accent-grad);
+    background: var(--accent-fill-grad);
     color: var(--on-accent);
 }
 
@@ -451,7 +455,7 @@ button { font: inherit; color: inherit; }
 }
 .tl-day .d { color: var(--text); font-weight: 500; font-size: 0.95rem; }
 .tl-day .rel { color: var(--accent-strong); }
-.tl-day.past { opacity: 0.55; }
+.tl-day.past, .tl-day.past .d, .tl-day.past .rel { color: var(--muted); }
 
 .tl-item {
     display: flex;
@@ -474,12 +478,13 @@ button.tl-item:hover { background: var(--surface-2); }
 .tl-item.cat-monthly-row .tl-title { color: var(--muted); }
 
 .tl-item.highlight {
-    background: var(--accent-grad);
+    background: var(--accent-fill-grad);
     color: var(--on-accent);
 }
-.tl-item.highlight .tl-sub { color: rgba(255, 255, 255, 0.9); }
+.tl-item.highlight .tl-sub { color: var(--on-accent); }
 .tl-item.highlight .dot { background: #ffffff; }
-.tl-item.past { opacity: 0.55; }
+.tl-item.past .tl-title, .tl-item.past .tl-sub { color: var(--muted); }
+.tl-item.past .dot { opacity: 0.5; }
 
 .empty {
     color: var(--muted);
@@ -600,7 +605,7 @@ code {
     padding: 0.4rem 0;
     cursor: pointer;
 }
-.check input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
+.check input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent-fill); }
 
 .field {
     display: flex;
@@ -624,7 +629,7 @@ input[type="text"], input[type="date"], select, textarea {
 }
 
 input:focus, select:focus, textarea:focus, button:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-strong);
     outline-offset: 1px;
 }
 
@@ -640,7 +645,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
     cursor: pointer;
 }
 .btn:hover { border-color: var(--muted); }
-.btn-primary { background: var(--accent-grad); border-color: transparent; color: var(--on-accent); }
+.btn-primary { background: var(--accent-fill-grad); border-color: transparent; color: var(--on-accent); }
 .btn-danger { background: none; border-color: var(--festival); color: var(--festival); }
 .btn-small { padding: 0.3rem 0.75rem; font-size: 0.85rem; }
 
@@ -711,5 +716,5 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 @media (max-width: 380px) {
     .seg { font-size: 0.8rem; }
     .cell { min-height: 52px; }
-    .cell .lunar { font-size: 0.6rem; }
+    .cell .lunar { font-size: 0.68rem; }
 }
