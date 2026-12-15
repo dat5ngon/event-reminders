@@ -72,6 +72,8 @@ Open `http://localhost:3005`. Google Drive backup only works on `https://dat5ngo
 node --test tests/*.test.mjs
 ```
 
+Pass the test files, never the folder: `node --test tests/` fails with 0 tests run.
+
 Covers published Tết and festival dates, UTC+7 vs UTC+8 differences, leap months, a round trip of every day 1900-2100, event expansion, validation and ICS output.
 
 ### Feeds
