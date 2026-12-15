@@ -32,7 +32,8 @@ var state = {
     view: 'calendar',
     range: 'this-week',
     cal: { year: 0, month: 0, selectedJd: 0 },
-    editingId: null
+    editingId: null,
+    editor: { calendar: 'lunar', anchorJd: null }
 };
 
 var toastTimer = null;
@@ -589,6 +590,39 @@ function updateEditorPreview() {
         : '';
 }
 
+// The day (JD) the editor's current day/month stand for: the day the form was opened from while the
+// fields still match it, otherwise the next occurrence of the fields in the given calendar
+function editorAnchorJd(calendar, day, month) {
+    var anchor = state.editor.anchorJd;
+    if (anchor) {
+        var a = calendar === 'lunar' ? LunarCal.jdToLunar(anchor) : LunarCal.jdToDate(anchor);
+        if (a.day === day && a.month === month) return anchor;
+    }
+    var event = LunarEvents.sanitizeEvent({ id: 'convert', title: 'convert', calendar: calendar, month: month, day: day });
+    var next = event ? LunarEvents.nextOccurrence(event, todayJd()) : null;
+    return next ? next.jd : null;
+}
+
+// Lunar <-> Solar switch: keep the same real day instead of the same numbers
+function onCalendarSwitch() {
+    var from = state.editor.calendar;
+    var to = selectedCalendar();
+    var day = Number($('ev-day').value);
+    var month = Number($('ev-month').value);
+    state.editor.calendar = to;
+    if (from === to) return;
+    var jd = editorAnchorJd(from, day, month);
+    if (!jd) {
+        refreshEditorOptions(day, month);
+        return;
+    }
+    var target = to === 'lunar' ? LunarCal.jdToLunar(jd) : LunarCal.jdToDate(jd);
+    state.editor.anchorJd = jd;
+    refreshEditorOptions(target.day, target.month);
+    $('ev-convert-hint').textContent = 'Converted from ' + (from === 'lunar' ? 'lunar ' + day + '/' + month : MONTH_NAMES[month - 1] + ' ' + day) +
+        ' (' + formatDate(jd, true) + ')' + (target.leap ? ', a leap month' : '');
+}
+
 // Opens the editor for an existing event, or for a new one prefilled with the lunar date of forJd
 function openEditor(id, forJd) {
     var event = id ? state.data.events[findEventIndex(id)] : null;
@@ -604,6 +638,8 @@ function openEditor(id, forJd) {
         month = lunar.month;
     }
     state.editingId = event ? event.id : null;
+    state.editor = { calendar: calendar, anchorJd: event ? null : (forJd || null) };
+    $('ev-convert-hint').textContent = '';
     $('event-modal-title').textContent = event ? 'Edit event' : 'Add event';
     $('ev-title').value = event ? event.title : '';
     $('ev-notes').value = event ? event.notes : '';
@@ -764,14 +800,17 @@ function wireEvents() {
     $('ev-delete').addEventListener('click', deleteEditing);
     var radios = document.querySelectorAll('input[name="ev-calendar"]');
     for (var i = 0; i < radios.length; i++) {
-        radios[i].addEventListener('change', function() {
-            refreshEditorOptions(Number($('ev-day').value), Number($('ev-month').value));
-        });
+        radios[i].addEventListener('change', onCalendarSwitch);
     }
+    // Picking another day or month by hand makes the "Converted from" hint stale
     $('ev-month').addEventListener('change', function() {
+        $('ev-convert-hint').textContent = '';
         refreshEditorOptions(Number($('ev-day').value), Number($('ev-month').value));
     });
-    $('ev-day').addEventListener('change', updateEditorPreview);
+    $('ev-day').addEventListener('change', function() {
+        $('ev-convert-hint').textContent = '';
+        updateEditorPreview();
+    });
     $('ev-leap').addEventListener('change', updateEditorPreview);
     $('event-modal').addEventListener('click', function(e) {
         if (e.target === $('event-modal')) closeEditor();
