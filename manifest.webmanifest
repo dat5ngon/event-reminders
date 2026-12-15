@@ -1,0 +1,35 @@
+{
+    "name": "Event Reminders",
+    "short_name": "Event Reminders",
+    "description": "Ngày lễ, Rằm, Mùng 1 và ngày giỗ theo lịch âm và dương",
+    "lang": "vi",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#ff8794",
+    "icons": [
+        { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    ],
+    "widgets": [
+        {
+            "name": "Hôm nay",
+            "short_name": "Hôm nay",
+            "description": "Ngày dương lịch và âm lịch hôm nay",
+            "tag": "today",
+            "template": "today",
+            "ms_ac_template": "widgets/today.json",
+            "data": "widgets/today-data.json",
+            "type": "application/json",
+            "screenshots": [
+                { "src": "widgets/screenshot.png", "sizes": "600x400", "label": "Thẻ Hôm nay" }
+            ],
+            "icons": [
+                { "src": "icons/icon-192.png", "sizes": "192x192" }
+            ],
+            "auth": false,
+            "update": 3600
+        }
+    ]
+}

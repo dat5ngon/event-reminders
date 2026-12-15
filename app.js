@@ -1393,6 +1393,14 @@ function init() {
     wireEvents();
     renderAll();
     showView(state.view);
+    registerServiceWorker();
+}
+
+// The service worker only feeds the Windows Widgets board card; failures (WebView, file://) are harmless.
+function registerServiceWorker() {
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+        navigator.serviceWorker.register('sw.js').catch(function() {});
+    }
 }
 
 init();
