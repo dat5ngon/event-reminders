@@ -161,7 +161,7 @@
             prevMonth: 'Tháng trước',
             monthYear: '{month}/{year}',
             nextBadge: 'Tiếp theo',
-            badgeLunar: 'ÂL',
+            badgeLunar: 'AL',
             badgeSolar: 'DL',
             badgeLunarTitle: 'Âm lịch',
             badgeSolarTitle: 'Dương lịch',
