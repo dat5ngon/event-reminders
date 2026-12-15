@@ -80,14 +80,11 @@
             <button type="button" class="tab" role="tab" data-view="settings" data-i18n="tabSettings">Cài đặt</button>
         </nav>
 
-        <!-- Today card (List and My events views) -->
-        <section id="today-card" class="today-card">
-            <div>
-                <p class="today-label" data-i18n="todayLabel">Hôm nay</p>
-                <p id="today-date" class="today-date"></p>
-                <p id="today-lunar" class="today-lunar"></p>
-            </div>
-            <button type="button" class="fab" data-add-event data-i18n-aria="addEvent" aria-label="Thêm sự kiện">+</button>
+        <!-- Today strip (List and My events views) -->
+        <section id="today-card" class="today-strip">
+            <span class="today-label" data-i18n="todayLabel">Hôm nay</span>
+            <span id="today-date" class="today-date"></span>
+            <span id="today-lunar" class="today-lunar"></span>
         </section>
 
         <main>
@@ -115,8 +112,13 @@
                             </div>
                         </div>
                         <div id="month-strip" class="month-strip" role="group" data-i18n-aria="month" aria-label="Tháng"></div>
+                        <div class="month-nav">
+                            <button type="button" id="month-prev" class="icon-btn" data-i18n-aria="prevMonth" aria-label="Tháng trước">&#8249;</button>
+                            <span id="month-label" class="month-label" aria-live="polite"></span>
+                            <button type="button" id="month-next" class="icon-btn" data-i18n-aria="nextMonth" aria-label="Tháng sau">&#8250;</button>
+                        </div>
                         <div id="weekday-row" class="weekdays" aria-hidden="true"></div>
-                        <div id="cal-grid" class="cal-grid" role="grid"></div>
+                        <div id="cal-grid" class="cal-grid"></div>
                         <div class="legend" aria-hidden="true">
                             <span><i class="dot cat-personal"></i><span data-i18n="catPersonal">Sự kiện của tôi</span></span>
                             <span><i class="dot cat-festival"></i><span data-i18n="catFestival">Lễ tết</span></span>
@@ -140,6 +142,10 @@
 
             <!-- My events -->
             <section id="view-events" class="view" role="tabpanel" hidden>
+                <div id="backup-banner" class="banner" role="status" hidden>
+                    <span data-i18n="backupBanner">Có thay đổi chưa sao lưu lên Google Drive.</span>
+                    <button type="button" id="backup-now" class="btn btn-small btn-primary" data-i18n="backupNow">Sao lưu ngay</button>
+                </div>
                 <p class="section-label" data-i18n="eventsSection">Sự kiện của bạn, gần nhất trước</p>
                 <div id="event-list" class="event-list"></div>
             </section>
@@ -172,7 +178,9 @@
                         <div class="swatches">
                             <div id="accent-swatches" class="swatch-list" role="radiogroup" data-i18n-aria="themeColor" aria-label="Màu chủ đạo"></div>
                             <label class="custom-color" id="accent-custom">
-                                <input type="color" id="accent-input" data-i18n-aria="customColor" aria-label="Màu tùy chọn">
+                                <span class="custom-swatch">
+                                    <input type="color" id="accent-input" data-i18n-aria="customColor" aria-label="Màu tùy chọn">
+                                </span>
                                 <span data-i18n="custom">Tùy chọn</span>
                             </label>
                         </div>
@@ -191,6 +199,7 @@
                 <div class="card">
                     <h2 data-i18n="backupTitle">Sao lưu Google Drive</h2>
                     <p class="hint"><span data-i18n="backupHintBefore">Lưu sự kiện và cài đặt vào </span><code>SafePlace/event-reminders/events.json</code><span data-i18n="backupHintAfter">. Hãy đăng nhập Safe Place trước.</span></p>
+                    <p id="backup-status" class="backup-status"></p>
                     <div class="row">
                         <button type="button" id="backup-btn" class="btn" data-i18n="backup">Sao lưu</button>
                         <button type="button" id="restore-btn" class="btn" data-i18n="restore">Khôi phục</button>
@@ -253,14 +262,18 @@
                     <select id="ev-year"></select>
                 </label>
             </div>
-            <label class="check" id="ev-leap-row"><input type="checkbox" id="ev-leap"> <span id="ev-leap-label"></span></label>
-            <div class="row" id="ev-limits-row">
-                <label class="field"><span data-i18n="fStarts">Bắt đầu (không bắt buộc)</span>
-                    <input type="date" id="ev-start" min="1900-01-01" max="2100-12-31">
-                </label>
-                <label class="field"><span data-i18n="fEnds">Kết thúc (không bắt buộc)</span>
-                    <input type="date" id="ev-end" min="1900-01-01" max="2100-12-31">
-                </label>
+            <button type="button" id="ev-more-toggle" class="link-btn more-toggle" aria-expanded="false" aria-controls="ev-more"></button>
+            <!-- Rarely needed options; opened automatically when one of them is set -->
+            <div id="ev-more">
+                <label class="check" id="ev-leap-row"><input type="checkbox" id="ev-leap"> <span id="ev-leap-label"></span></label>
+                <div class="row" id="ev-limits-row">
+                    <div class="field"><span data-i18n="fStarts">Bắt đầu (không bắt buộc)</span>
+                        <div class="date-selects" id="ev-start"></div>
+                    </div>
+                    <div class="field"><span data-i18n="fEnds">Kết thúc (không bắt buộc)</span>
+                        <div class="date-selects" id="ev-end"></div>
+                    </div>
+                </div>
             </div>
             <label class="field"><span data-i18n="fNotes">Ghi chú</span>
                 <textarea id="ev-notes" rows="3" maxlength="2000"></textarea>
@@ -287,6 +300,9 @@
             </div>
         </div>
     </div>
+
+    <!-- Add event: today, or the selected day in the Calendar view -->
+    <button type="button" id="fab" class="fab" data-add-event data-i18n-aria="addEvent" aria-label="Thêm sự kiện">+</button>
 
     <div id="toast" class="toast" role="status"></div>
 

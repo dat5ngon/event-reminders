@@ -94,6 +94,7 @@ function syncExport() {
             events: state.data.events
         };
         return spRequest('save', { app: SP_APP_NAME, filename: SP_FILENAME, data: payload }).then(function() {
+            onBackupSaved();
             showToast(I18n.t('backedUp', { n: state.data.events.length }), 'success');
         });
     }).catch(handleSyncError);

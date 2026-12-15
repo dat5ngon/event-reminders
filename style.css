@@ -80,7 +80,7 @@ button { font: inherit; color: inherit; }
 .app {
     max-width: 980px;
     margin: 0 auto;
-    padding: 1.5rem 1rem 4rem;
+    padding: 1.5rem 1rem 6rem; /* room for the floating add button */
 }
 
 /* Header */
@@ -123,37 +123,40 @@ button { font: inherit; color: inherit; }
     border-bottom-color: var(--accent-strong);
 }
 
-/* Today card */
-.today-card {
+/* Today strip: one line, so the list starts high on a phone */
+.today-strip {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.6rem;
     background: var(--accent-fill-grad);
     color: var(--on-accent);
     border-radius: var(--radius);
-    padding: 1.4rem 1.5rem;
-    box-shadow: var(--shadow-accent);
-    margin-bottom: 1.75rem;
+    padding: 0.7rem 1rem;
+    margin-bottom: 1rem;
 }
 
-.today-card p { margin: 0; }
-.today-label { font-size: 0.9rem; }
-.today-date { font-size: 1.3rem; margin-top: 0.55rem !important; }
-.today-lunar { font-size: 0.9rem; margin-top: 0.2rem !important; }
+.today-label { font-weight: 700; }
+.today-date { font-size: 1.05rem; }
+.today-lunar { font-size: 0.9rem; flex-basis: 100%; } /* always its own line, so no stray separator when it wraps */
+.today-date::before { content: '·'; margin-right: 0.6rem; }
 
+/* Floating add button, bottom right where the thumb is */
 .fab {
-    width: 44px;
-    height: 44px;
-    flex-shrink: 0;
+    position: fixed;
+    right: max(1.25rem, env(safe-area-inset-right));
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
+    width: 56px;
+    height: 56px;
     border-radius: 50%;
     border: none;
-    background: #ffffff;
-    color: var(--accent-text-light); /* always on white, also in dark mode */
-    font-size: 1.6rem;
+    background: var(--accent-fill);
+    color: var(--on-accent);
+    font-size: 1.9rem;
     line-height: 1;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    z-index: 10;
 }
 
 .section-label {
@@ -324,6 +327,20 @@ button { font: inherit; color: inherit; }
 .month-strip button.active { color: var(--text); font-weight: 700; }
 .month-strip button:hover { color: var(--text); }
 
+/* Touch screens: month buttons at least 40px tall */
+@media (pointer: coarse) {
+    .month-strip button { padding: 0.8rem 0; }
+}
+
+.month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0.25rem 0 0.25rem;
+}
+.month-label { font-weight: 500; }
+.month-nav .icon-btn { width: 44px; height: 44px; }
+
 .weekdays {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
@@ -477,12 +494,18 @@ button.tl-item:hover { background: var(--surface-2); }
 .tl-sub { color: var(--muted); font-size: 0.8rem; white-space: pre-line; }
 .tl-item.cat-monthly-row .tl-title { color: var(--muted); }
 
-.tl-item.highlight {
-    background: var(--accent-fill-grad);
+/* "Next up": a bar on the left and a small label, not a filled row that reads as a selection */
+.tl-item.highlight { box-shadow: inset 3px 0 0 var(--accent-strong); }
+.tl-badge {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.05rem 0.5rem;
+    border-radius: 10px;
+    background: var(--accent-fill);
     color: var(--on-accent);
+    font-size: 0.72rem;
+    vertical-align: 0.1em;
 }
-.tl-item.highlight .tl-sub { color: var(--on-accent); }
-.tl-item.highlight .dot { background: #ffffff; }
 .tl-item.past .tl-title, .tl-item.past .tl-sub { color: var(--muted); }
 .tl-item.past .dot { opacity: 0.5; }
 
@@ -514,8 +537,36 @@ button.tl-item:hover { background: var(--surface-2); }
 }
 .event-row + .event-row { border-top: 1px solid var(--border); }
 .event-row:hover { background: var(--surface-2); }
-.event-row .dot { margin-top: 0.45rem; flex-shrink: 0; }
+/* Lunar / solar badge in front of each of your events */
+.cal-badge {
+    flex-shrink: 0;
+    min-width: 2.6rem;
+    margin-top: 0.15rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    border: 1px solid var(--accent-strong);
+    color: var(--accent-strong);
+    font-size: 0.72rem;
+    text-align: center;
+}
+.cal-badge.lunar { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .event-title { font-size: 1rem; display: block; }
+
+.banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+    background: var(--surface);
+    border-left: 4px solid var(--holiday);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 0.75rem 1rem;
+    margin: 0 0 1rem;
+}
+
+.backup-status { color: var(--muted); font-size: 0.88rem; margin: 0.2rem 0 0.6rem; }
 .event-rule { color: var(--muted); font-size: 0.82rem; display: block; }
 .event-next { color: var(--accent-strong); font-size: 0.82rem; display: block; }
 .event-next.muted { color: var(--muted); }
@@ -583,19 +634,37 @@ code {
     cursor: pointer;
 }
 
-.custom-color input {
+/* A rainbow circle until a custom color is chosen, then that color; the native picker sits invisibly on top */
+.custom-swatch {
+    position: relative;
     width: 34px;
     height: 34px;
-    padding: 0;
-    border: 1px solid var(--border);
     border-radius: 50%;
-    background: none;
-    cursor: pointer;
+    border: 2px solid var(--surface);
+    box-shadow: 0 0 0 1px var(--border);
+    background: conic-gradient(#ff5f6d, #ffc371, #f8f86b, #6be585, #4facfe, #a18cd1, #ff5f6d);
 }
-.custom-color input::-webkit-color-swatch-wrapper { padding: 2px; }
-.custom-color input::-webkit-color-swatch { border: none; border-radius: 50%; }
-.custom-color input::-moz-color-swatch { border: none; border-radius: 50%; }
-.custom-color.active input { box-shadow: 0 0 0 2px var(--text); }
+.custom-color.active .custom-swatch { background: var(--accent); box-shadow: 0 0 0 2px var(--text); }
+.custom-swatch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    border: none;
+    padding: 0;
+}
+.custom-color:focus-within .custom-swatch { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+
+/* Event form: More options and day/month/year dropdowns for start/end dates */
+.more-toggle { margin: 0.2rem 0 0.2rem; }
+.more-toggle::after { content: ' \25BE'; }
+.more-toggle[aria-expanded="true"]::after { content: ' \25B4'; }
+/* Start and end each need about 15rem; on a narrow screen they stack */
+#ev-limits-row .field { flex: 1 1 15rem; }
+.date-selects { display: flex; gap: 0.35rem; }
+.date-selects select { flex: 1; min-width: 0; padding-left: 0.4rem; padding-right: 0.2rem; }
 
 /* Forms */
 .check {
