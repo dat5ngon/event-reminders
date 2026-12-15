@@ -8,6 +8,7 @@ Static web app (HTML/CSS/JS) that lists upcoming Vietnamese lunar and solar cale
 
 ```
 index.html      -- tabs (Calendar, List, My events, Settings), today card, event editor modal, confirm modal, hidden SafePlace iframe
+i18n.js         -- UI text in Vietnamese (default) and English. window.I18n
 style.css       -- coral on white, light and dark themes via CSS variables, mobile-first; two-panel calendar from 760px
 lunar.js        -- lunar/solar conversion (Ho Ngoc Duc's algorithm, UTC+7). window.LunarCal
 events.js       -- built-in dates, personal event expansion, validation. window.LunarEvents
@@ -21,14 +22,15 @@ tests/*.test.mjs         -- Node tests for lunar.js, events.js, ics.js and the f
 .github/workflows/holidays.yml -- monthly rebuild of the feeds
 ```
 
-Scripts load in order: `lunar.js` -> `events.js` -> `ics.js` -> `sync.js` -> `app.js`. The first three are IIFEs that attach to `window` (or `globalThis` under Node), so the tests import the same files the browser runs.
+Scripts load in order: `i18n.js` -> `lunar.js` -> `events.js` -> `ics.js` -> `sync.js` -> `app.js`. The first four are IIFEs that attach to `window` (or `globalThis` under Node), so the tests import the same files the browser runs.
 
 ### Key concepts
 
 - **UTC+7**: Vietnam's lunar calendar uses UTC+7, China's UTC+8. They differ in some years (Tết 1985, 2007, 2030). Never swap in a Chinese calendar library.
 - **No lunar RRULE**: calendar apps cannot repeat by the lunar calendar, so every occurrence is expanded to a concrete solar date. Feeds use a rolling window from the same month last year to the end of the same month 14 years ahead; exports cover this year + 10.
 - **Rules (yearly)**: lunar day 30 falls back to 29 in a 29-day month; lunar events use the regular month unless `alsoInLeapMonth`; solar Feb 29 becomes Feb 28 in common years. A festival on the 1st or 15th replaces the generic "Mùng 1"/"Rằm" entry.
-- **Data**: `localStorage['event_reminders_data']` = `{ settings: { language, show: { personal, festival, holiday, term, monthly } }, events: [...] }`. Always pass stored or restored data through `LunarEvents.sanitizeData()`, which keeps only the fields each repeat uses:
+- **Language and dates**: `settings.language` (`vi` default, `en`) switches all UI text and built-in event names. Never put UI text in HTML or JS directly: add a key to both languages in `i18n.js` (the i18n test checks keys, placeholders and every `data-i18n` in index.html) and use `t(key, params)` or a `data-i18n` / `data-i18n-aria` / `data-i18n-title` attribute. The HTML holds the Vietnamese text as the pre-script default. `settings.dateFormat` (`dmy` = dd/mm/yyyy default, `mdy`, `ymd`) drives every solar date through `fmtSolar`/`numDate`; lunar dates are always day/month. Both settings are part of the Drive backup. `<input type="date">` still shows the device's own format.
+- **Data**: `localStorage['event_reminders_data']` = `{ settings: { language, dateFormat, show: { personal, festival, holiday, term, monthly } }, events: [...] }`. Always pass stored or restored data through `LunarEvents.sanitizeData()`, which keeps only the fields each repeat uses:
   - `yearly` (default when `repeat` is missing, i.e. data from before repeats): `calendar`, `month`, `day`, `alsoInLeapMonth`
   - `monthly`: `calendar`, `day`. Lunar covers every lunar month including leap ones, day 30 falls back to 29; solar day 29-31 falls back to the month's last day
   - `weekly`: `weekday` (0 = Monday, the same as `JDN % 7`); `calendar` is stored as `solar`

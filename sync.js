@@ -54,18 +54,18 @@ function handleSyncError(err) {
     if (msg.toLowerCase().indexOf('not authenticated') !== -1) {
         promptSafePlaceSignIn();
     } else if (msg.indexOf('not responding') !== -1) {
-        showConfirmDialog('Connection issue', 'Could not connect to Safe Place.', function() {
+        showConfirmDialog(I18n.t('syncConnTitle'), I18n.t('syncConnMsg'), function() {
             window.open(SP_URL, '_blank');
-        }, 'Open Safe Place');
+        }, I18n.t('openSafePlace'));
     } else {
-        showToast('Sync failed: ' + (msg || 'unknown error'), 'error');
+        showToast(I18n.t('syncFailed', { error: msg || I18n.t('unknownError') }), 'error');
     }
 }
 
 function promptSafePlaceSignIn() {
     showConfirmDialog(
-        'Sign in required',
-        'Sign in to Safe Place first, then try again.',
+        I18n.t('signInTitle'),
+        I18n.t('signInMsg'),
         function() {
             window.open(SP_URL, '_blank');
             // Reload the iframe when the user comes back so it picks up the new sign-in
@@ -76,12 +76,12 @@ function promptSafePlaceSignIn() {
             };
             window.addEventListener('focus', onFocus);
         },
-        'Open Safe Place'
+        I18n.t('openSafePlace')
     );
 }
 
 function syncExport() {
-    showToast('Backing up to Google Drive...');
+    showToast(I18n.t('backingUp'));
     spPing().then(function(ok) {
         if (!ok) {
             promptSafePlaceSignIn();
@@ -94,14 +94,14 @@ function syncExport() {
             events: state.data.events
         };
         return spRequest('save', { app: SP_APP_NAME, filename: SP_FILENAME, data: payload }).then(function() {
-            showToast('Backed up ' + state.data.events.length + ' events', 'success');
+            showToast(I18n.t('backedUp', { n: state.data.events.length }), 'success');
         });
     }).catch(handleSyncError);
 }
 
 // Restore merges by event id: new events are added, events with the same id are replaced by the backup
 function syncImport() {
-    showToast('Loading from Google Drive...');
+    showToast(I18n.t('loadingBackup'));
     spPing().then(function(ok) {
         if (!ok) {
             promptSafePlaceSignIn();
@@ -109,7 +109,7 @@ function syncImport() {
         }
         return spRequest('load', { app: SP_APP_NAME, filename: SP_FILENAME }).then(function(result) {
             if (!result.data) {
-                showToast('No backup found on Google Drive', 'error');
+                showToast(I18n.t('noBackup'), 'error');
                 return;
             }
             var parsed = LunarEvents.sanitizeData(result.data);
@@ -128,8 +128,8 @@ function syncImport() {
             state.data.settings = parsed.data.settings;
             saveData();
             renderAll();
-            var message = 'Restored: ' + added + ' new, ' + updated + ' updated';
-            if (parsed.dropped) message += ', ' + parsed.dropped + ' skipped (invalid)';
+            var message = I18n.t('restored', { added: added, updated: updated });
+            if (parsed.dropped) message += I18n.t('restoredSkipped', { n: parsed.dropped });
             showToast(message, 'success');
         });
     }).catch(handleSyncError);

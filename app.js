@@ -7,25 +7,24 @@ var VIEW_KEY = 'event_reminders_view';
 var THEME_KEY = 'event_reminders_theme';
 var ACCENT_KEY = 'event_reminders_accent';
 var DEFAULT_ACCENT = '#ff8794';
-var ACCENT_PRESETS = [
-    { name: 'Coral', hex: '#ff8794' },
-    { name: 'Rose', hex: '#e8577e' },
-    { name: 'Orange', hex: '#ff9a5a' },
-    { name: 'Gold', hex: '#e6b340' },
-    { name: 'Green', hex: '#4cb38a' },
-    { name: 'Teal', hex: '#2ab3b1' },
-    { name: 'Blue', hex: '#4d8df5' },
-    { name: 'Purple', hex: '#9b6ad8' },
-    { name: 'Slate', hex: '#6b7a8f' }
-];
+// Preset order matches I18n list 'swatchNames'
+var ACCENT_PRESETS = ['#ff8794', '#e8577e', '#ff9a5a', '#e6b340', '#4cb38a', '#2ab3b1', '#4d8df5', '#9b6ad8', '#6b7a8f'];
 var EXPORT_YEARS = 10;
 var VIEWS = ['calendar', 'list', 'events', 'settings'];
 var RANGES = ['this-week', 'next-week', 'this-month', 'next-month'];
-var MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-var MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-var WEEKDAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-var CATEGORY_LABELS = { personal: 'My event', festival: 'Festival', holiday: 'Holiday', term: 'Solar term', monthly: 'Lunar day' };
+var CATEGORY_KEYS = { personal: 'catPersonal', festival: 'catFestival', holiday: 'catHoliday', term: 'catTerm', monthly: 'catMonthly' };
 var DOT_CATEGORIES = ['personal', 'festival', 'holiday', 'term'];
+
+// UI text in the current language (i18n.js)
+var t = I18n.t;
+
+function categoryLabel(category) {
+    return t(CATEGORY_KEYS[category]);
+}
+
+function weekdayName(index) {
+    return I18n.list('weekdaysFull')[index];
+}
 
 var state = {
     data: null,
@@ -64,7 +63,7 @@ function saveData() {
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
     } catch (e) {
-        showToast('Could not save: ' + (e instanceof Error ? e.message : String(e)), 'error');
+        showToast(t('saveFailed', { error: e instanceof Error ? e.message : String(e) }), 'error');
     }
 }
 
@@ -114,14 +113,12 @@ function setAccent(hex) {
 
 function buildSwatches() {
     var list = $('accent-swatches');
-    ACCENT_PRESETS.forEach(function(p) {
+    ACCENT_PRESETS.forEach(function(hex) {
         var b = el('button', 'swatch');
         b.type = 'button';
         b.setAttribute('role', 'radio');
-        b.setAttribute('aria-label', p.name);
-        b.title = p.name;
-        b.setAttribute('data-accent', p.hex);
-        b.style.background = p.hex;
+        b.setAttribute('data-accent', hex);
+        b.style.background = hex;
         list.appendChild(b);
     });
 }
@@ -130,7 +127,10 @@ function renderAccent() {
     var accent = currentAccent();
     var isPreset = false;
     var swatches = $('accent-swatches').children;
+    var names = I18n.list('swatchNames');
     for (var i = 0; i < swatches.length; i++) {
+        swatches[i].title = names[i];
+        swatches[i].setAttribute('aria-label', names[i]);
         var on = swatches[i].getAttribute('data-accent') === accent;
         if (on) isPreset = true;
         swatches[i].setAttribute('aria-checked', on ? 'true' : 'false');
@@ -175,59 +175,72 @@ function rangeBounds(range, today) {
     return { from: LunarCal.jdFromDate(1, month, year), to: monthEndJd(year, month) };
 }
 
+function pad2(n) {
+    return (n < 10 ? '0' : '') + n;
+}
+
+// A solar date as numbers in the chosen format (dd/mm/yyyy by default); the year is optional
+function fmtSolar(day, month, year) {
+    var format = state.data.settings.dateFormat;
+    if (format === 'ymd') return (year !== undefined ? year + '-' : '') + pad2(month) + '-' + pad2(day);
+    var dayMonth = format === 'mdy' ? pad2(month) + '/' + pad2(day) : pad2(day) + '/' + pad2(month);
+    return year !== undefined ? dayMonth + '/' + year : dayMonth;
+}
+
+function numDate(jd, withYear) {
+    var d = LunarCal.jdToDate(jd);
+    return fmtSolar(d.day, d.month, withYear ? d.year : undefined);
+}
+
+// "T3, 15/12/2026" (vi) or "Tue, 15/12/2026" (en)
 function formatDate(jd, withYear) {
-    var date = LunarCal.jdToDate(jd);
-    return WEEKDAY_FULL[weekdayIndex(jd)].substring(0, 3) + ', ' + MONTH_NAMES[date.month - 1] + ' ' + date.day +
-        (withYear ? ', ' + date.year : '');
+    return I18n.list('weekdaysShort')[weekdayIndex(jd)] + ', ' + numDate(jd, withYear);
 }
 
 function formatRange(bounds) {
-    var a = LunarCal.jdToDate(bounds.from);
-    var b = LunarCal.jdToDate(bounds.to);
-    var left = MONTH_NAMES[a.month - 1] + ' ' + a.day + (a.year !== b.year ? ', ' + a.year : '');
-    return left + ' - ' + MONTH_NAMES[b.month - 1] + ' ' + b.day + ', ' + b.year;
-}
-
-function ordinal(n) {
-    var mod100 = n % 100;
-    if (mod100 >= 11 && mod100 <= 13) return n + 'th';
-    return n + (['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+    var sameYear = LunarCal.jdToDate(bounds.from).year === LunarCal.jdToDate(bounds.to).year;
+    return numDate(bounds.from, !sameYear) + ' - ' + numDate(bounds.to, true);
 }
 
 function relativeDay(jd, today) {
     var diff = jd - today;
-    if (diff === 0) return 'Today';
-    if (diff === 1) return 'Tomorrow';
-    if (diff === -1) return 'Yesterday';
-    return diff > 0 ? 'in ' + diff + ' days' : (-diff) + ' days ago';
+    if (diff === 0) return t('relToday');
+    if (diff === 1) return t('relTomorrow');
+    if (diff === -1) return t('relYesterday');
+    return diff > 0 ? t('relIn', { n: diff }) : t('relAgo', { n: -diff });
+}
+
+// Lunar dates are always written day/month, whatever the solar date format
+function lunarDM(day, month, leap) {
+    return day + '/' + month + (leap ? t('leapSuffix') : '');
 }
 
 function shortLunar(lunar) {
-    return 'Lunar ' + lunar.day + '/' + lunar.month + (lunar.leap ? ' (leap)' : '');
+    return t('lunarShort', { d: lunar.day, m: lunar.month }) + (lunar.leap ? t('leapSuffix') : '');
 }
 
-// 'YYYY-MM-DD' -> 'Dec 8, 2026'
+// 'YYYY-MM-DD' -> the chosen date format, e.g. 08/12/2026
 function isoLabel(iso) {
-    var d = LunarCal.jdToDate(LunarEvents.isoToJd(iso));
-    return MONTH_NAMES[d.month - 1] + ' ' + d.day + ', ' + d.year;
+    return numDate(LunarEvents.isoToJd(iso), true);
 }
 
 function ruleText(event) {
-    var limits = (event.startDate ? ', from ' + isoLabel(event.startDate) : '') + (event.endDate ? ', until ' + isoLabel(event.endDate) : '');
+    var limits = (event.startDate ? t('ruleFrom', { date: isoLabel(event.startDate) }) : '') +
+        (event.endDate ? t('ruleUntil', { date: isoLabel(event.endDate) }) : '');
     return baseRuleText(event) + limits;
 }
 
 function baseRuleText(event) {
     var lunar = event.calendar === 'lunar';
-    if (event.repeat === 'weekly') return 'Every ' + WEEKDAY_FULL[event.weekday];
-    if (event.repeat === 'monthly') return lunar ? 'Lunar day ' + event.day + ' of every month' : 'Day ' + event.day + ' of every month';
+    if (event.repeat === 'weekly') return t('ruleWeekly', { weekday: weekdayName(event.weekday) });
+    if (event.repeat === 'monthly') return t(lunar ? 'ruleMonthlyLunar' : 'ruleMonthlySolar', { d: event.day });
     if (event.repeat === 'once') {
         return lunar
-            ? 'Once, lunar ' + event.day + '/' + event.month + (event.leap ? ' (leap)' : '') + '/' + event.year
-            : 'Once, ' + MONTH_NAMES[event.month - 1] + ' ' + event.day + ', ' + event.year;
+            ? t('ruleOnceLunar', { date: lunarDM(event.day, event.month, event.leap) + '/' + event.year })
+            : t('ruleOnceSolar', { date: fmtSolar(event.day, event.month, event.year) });
     }
-    if (!lunar) return 'Every year on ' + MONTH_NAMES[event.month - 1] + ' ' + event.day;
-    return 'Lunar ' + event.day + '/' + event.month + ' every year' + (event.alsoInLeapMonth ? ', also in the leap month' : '');
+    if (!lunar) return t('ruleYearlySolar', { date: fmtSolar(event.day, event.month) });
+    return t('ruleYearlyLunar', { date: lunarDM(event.day, event.month, false) }) + (event.alsoInLeapMonth ? t('ruleAlsoLeap') : '');
 }
 
 function groupByJd(occurrences) {
@@ -250,12 +263,12 @@ function el(tag, className, text) {
 }
 
 function showToast(msg, type) {
-    var t = $('toast');
-    t.textContent = msg;
-    t.className = 'toast show' + (type ? ' ' + type : '');
+    var toast = $('toast');
+    toast.textContent = msg;
+    toast.className = 'toast show' + (type ? ' ' + type : '');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function() {
-        t.className = 'toast';
+        toast.className = 'toast';
     }, 3500);
 }
 
@@ -264,7 +277,7 @@ function showConfirmDialog(title, message, onConfirm, okLabel, danger) {
     $('confirm-title').textContent = title;
     $('confirm-message').textContent = message;
     var ok = $('confirm-ok-btn');
-    ok.textContent = okLabel || 'OK';
+    ok.textContent = okLabel || t('ok');
     ok.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
     ok.onclick = function() {
         modal.hidden = true;
@@ -285,8 +298,20 @@ function renderToday() {
     var today = todayJd();
     var date = LunarCal.jdToDate(today);
     var lunar = LunarCal.jdToLunar(today);
-    $('today-date').textContent = ordinal(date.day) + ' ' + MONTH_FULL[date.month - 1] + ' ' + date.year;
-    $('today-lunar').textContent = WEEKDAY_FULL[weekdayIndex(today)] + '  ·  ' + shortLunar(lunar) + ', ' + LunarCal.canChiYear(lunar.year);
+    $('today-date').textContent = fmtSolar(date.day, date.month, date.year);
+    $('today-lunar').textContent = weekdayName(weekdayIndex(today)) + '  ·  ' + shortLunar(lunar) + ', ' + LunarCal.canChiYear(lunar.year);
+}
+
+// Text that depends on the language but not on data: static [data-i18n] elements, month strip, weekday header
+function applyLanguage() {
+    I18n.setLanguage(state.data.settings.language);
+    I18n.applyToDom(document);
+    var strip = $('month-strip').children;
+    var names = I18n.list('monthsStrip');
+    for (var i = 0; i < strip.length; i++) strip[i].textContent = names[i];
+    var row = $('weekday-row');
+    row.replaceChildren();
+    I18n.list('weekdaysShort').forEach(function(name) { row.appendChild(el('span', null, name)); });
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -295,12 +320,12 @@ function renderToday() {
 
 function buildMonthStrip() {
     var strip = $('month-strip');
-    MONTH_NAMES.forEach(function(name, i) {
-        var b = el('button', null, name.toUpperCase());
+    for (var m = 1; m <= 12; m++) {
+        var b = el('button');
         b.type = 'button';
-        b.setAttribute('data-month', String(i + 1));
+        b.setAttribute('data-month', String(m));
         strip.appendChild(b);
-    });
+    }
 }
 
 function selectDay(jd) {
@@ -375,7 +400,7 @@ function renderLaterEvents(events) {
     var today = todayJd();
     var list = $('later-events');
     list.replaceChildren();
-    $('later-label').textContent = events.length ? 'Later in ' + MONTH_FULL[state.cal.month - 1] : '';
+    $('later-label').textContent = events.length ? t('laterIn', { month: I18n.list('monthsLong')[state.cal.month - 1] }) : '';
     events.forEach(function(o) {
         var li = el('li');
         var b = el('button', 'later-item' + (o.category === 'monthly' ? ' minor' : ''));
@@ -393,18 +418,18 @@ function renderLaterEvents(events) {
 
 function renderDayPanel(events) {
     var jd = state.cal.selectedJd;
-    var date = LunarCal.jdToDate(jd);
     var lunar = LunarCal.jdToLunar(jd);
     var today = todayJd();
-    $('sel-weekday').textContent = jd === today ? 'Today, ' + WEEKDAY_FULL[weekdayIndex(jd)] : WEEKDAY_FULL[weekdayIndex(jd)];
-    $('sel-date').textContent = MONTH_FULL[date.month - 1] + ' ' + ordinal(date.day);
+    var weekday = weekdayName(weekdayIndex(jd));
+    $('sel-weekday').textContent = jd === today ? t('todayWeekday', { weekday: weekday }) : weekday;
+    $('sel-date').textContent = numDate(jd, true);
     $('sel-lunar').textContent = shortLunar(lunar) + ', ' + LunarCal.canChiYear(lunar.year) +
         (jd !== today ? '  ·  ' + relativeDay(jd, today) : '');
 
     var list = $('sel-events');
     list.replaceChildren();
     if (events.length === 0) {
-        list.appendChild(el('li', 'none', 'No events'));
+        list.appendChild(el('li', 'none', t('noEvents')));
         return;
     }
     events.forEach(function(o) {
@@ -417,7 +442,7 @@ function renderDayPanel(events) {
         main.appendChild(document.createTextNode(o.title));
         if (o.notes) main.appendChild(el('span', 'notes', o.notes));
         li.appendChild(main);
-        li.appendChild(el('span', 'kind', CATEGORY_LABELS[o.category]));
+        li.appendChild(el('span', 'kind', categoryLabel(o.category)));
         list.appendChild(li);
     });
 }
@@ -435,13 +460,13 @@ function renderList() {
         segs[i].classList.toggle('active', active);
         segs[i].setAttribute('aria-pressed', active ? 'true' : 'false');
     }
-    $('range-label').textContent = 'Upcoming events  ·  ' + formatRange(bounds);
+    $('range-label').textContent = t('upcomingRange', { range: formatRange(bounds) });
 
     var list = $('upcoming-list');
     list.replaceChildren();
     var occurrences = LunarEvents.occurrences(state.data, bounds.from, bounds.to);
     if (occurrences.length === 0) {
-        list.appendChild(el('p', 'empty', 'Nothing in this range.'));
+        list.appendChild(el('p', 'empty', t('nothingInRange')));
         return;
     }
 
@@ -470,7 +495,7 @@ function renderList() {
         item.appendChild(el('i', 'dot cat-' + o.category));
         var body = el('span', 'tl-body');
         body.appendChild(el('span', 'tl-title', o.title));
-        body.appendChild(el('span', 'tl-sub', o.notes || CATEGORY_LABELS[o.category]));
+        body.appendChild(el('span', 'tl-sub', o.notes || categoryLabel(o.category)));
         item.appendChild(body);
         list.appendChild(item);
     });
@@ -484,7 +509,7 @@ function renderEvents() {
     var list = $('event-list');
     list.replaceChildren();
     if (state.data.events.length === 0) {
-        list.appendChild(el('p', 'empty', 'No events yet. Tap + to add death anniversaries, birthdays and other dates.'));
+        list.appendChild(el('p', 'empty', t('noEventsYet')));
         return;
     }
     var today = todayJd();
@@ -513,13 +538,13 @@ function renderEvents() {
         body.appendChild(el('span', 'event-rule', ruleText(row.event)));
         var nextText;
         if (row.nextJd !== null) {
-            nextText = 'Next: ' + formatDate(row.nextJd, true) + ' (' + relativeDay(row.nextJd, today) + ')';
+            nextText = t('next', { date: formatDate(row.nextJd, true), rel: relativeDay(row.nextJd, today) });
         } else if (row.event.repeat === 'once') {
-            nextText = 'Passed: ' + formatDate(LunarEvents.onceJd(row.event), true);
+            nextText = t('passed', { date: formatDate(LunarEvents.onceJd(row.event), true) });
         } else if (row.event.endDate && LunarEvents.isoToJd(row.event.endDate) < today) {
-            nextText = 'Ended on ' + isoLabel(row.event.endDate);
+            nextText = t('endedOn', { date: isoLabel(row.event.endDate) });
         } else {
-            nextText = 'No date in the next year';
+            nextText = t('noDateNextYear');
         }
         body.appendChild(el('span', 'event-next' + (row.nextJd !== null ? '' : ' muted'), nextText));
         item.appendChild(body);
@@ -533,6 +558,7 @@ function renderSettings() {
         boxes[i].checked = state.data.settings.show[boxes[i].getAttribute('data-show')];
     }
     $('language-select').value = state.data.settings.language;
+    $('date-format-select').value = state.data.settings.dateFormat;
     $('theme-select').value = currentTheme();
     renderAccent();
     $('feed-vi').textContent = new URL('holidays.ics', location.href).href;
@@ -541,6 +567,7 @@ function renderSettings() {
 
 // Re-renders everything that depends on events or settings
 function renderAll() {
+    applyLanguage();
     renderToday();
     renderCalendar();
     renderList();
@@ -631,7 +658,7 @@ function refreshEditorOptions(v) {
     $('ev-year-row').hidden = repeat !== 'once';
     $('ev-limits-row').hidden = repeat === 'once';
 
-    fillSelect($('ev-weekday'), WEEKDAY_FULL.map(function(name, i) { return { value: i, label: name }; }), v.weekday);
+    fillSelect($('ev-weekday'), I18n.list('weekdaysFull').map(function(name, i) { return { value: i, label: name }; }), v.weekday);
 
     var thisYear = LunarCal.jdToDate(todayJd()).year;
     var years = [];
@@ -643,7 +670,12 @@ function refreshEditorOptions(v) {
 
     var months = [];
     for (var m = 1; m <= 12; m++) {
-        months.push({ value: m, label: lunar ? String(m) + (m === 1 ? ' (Giêng)' : m === 12 ? ' (Chạp)' : '') : MONTH_NAMES[m - 1] });
+        months.push({
+            value: m,
+            label: lunar
+                ? t('monthOptionLunar', { m: m }) + (m === 1 ? ' (Giêng)' : m === 12 ? ' (Chạp)' : '')
+                : I18n.list('monthsSolar')[m - 1]
+        });
     }
     fillSelect($('ev-month'), months, v.month);
     var month = Number($('ev-month').value);
@@ -652,11 +684,11 @@ function refreshEditorOptions(v) {
     var leapRow = $('ev-leap-row');
     if (lunar && repeat === 'yearly') {
         leapRow.hidden = false;
-        $('ev-leap-label').textContent = 'Also in the leap month when the year has one';
+        $('ev-leap-label').textContent = t('leapYearly');
         $('ev-leap').checked = v.leap;
     } else if (lunar && repeat === 'once' && LunarCal.leapMonthOf(year) === month) {
         leapRow.hidden = false;
-        $('ev-leap-label').textContent = year + ' has two month ' + month + 's: use the leap (second) one';
+        $('ev-leap-label').textContent = t('leapOnce', { year: year, m: month });
         $('ev-leap').checked = v.leap;
     } else {
         leapRow.hidden = true;
@@ -706,11 +738,11 @@ function updateEditorPreview() {
     var next = event ? LunarEvents.nextOccurrence(event, today) : null;
     var text = '';
     if (next) {
-        text = 'Next: ' + formatDate(next.jd, true) + ' (' + relativeDay(next.jd, today) + ')' +
+        text = t('next', { date: formatDate(next.jd, true), rel: relativeDay(next.jd, today) }) +
             (event.calendar === 'lunar' ? '' : ', ' + shortLunar(next.lunar));
     } else if (event && event.repeat === 'once') {
         var past = LunarEvents.onceJd(event);
-        if (past !== null) text = 'This date has passed: ' + formatDate(past, true) + ' (' + relativeDay(past, today) + ')';
+        if (past !== null) text = t('datePassed', { date: formatDate(past, true), rel: relativeDay(past, today) });
     }
     $('ev-preview').textContent = text;
 }
@@ -730,9 +762,9 @@ function editorAnchorJd(repeat, calendar) {
 }
 
 function describeDate(v, repeat, calendar) {
-    if (repeat === 'monthly') return (calendar === 'lunar' ? 'lunar day ' : 'day ') + v.day;
-    if (calendar === 'lunar') return 'lunar ' + v.day + '/' + v.month + (repeat === 'once' ? '/' + v.year : '');
-    return MONTH_NAMES[v.month - 1] + ' ' + v.day + (repeat === 'once' ? ', ' + v.year : '');
+    if (repeat === 'monthly') return t(calendar === 'lunar' ? 'descMonthlyLunar' : 'descMonthlySolar', { d: v.day });
+    if (calendar === 'lunar') return t('descLunar', { date: lunarDM(v.day, v.month, false) + (repeat === 'once' ? '/' + v.year : '') });
+    return fmtSolar(v.day, v.month, repeat === 'once' ? v.year : undefined);
 }
 
 // Repeat or Lunar/Solar switch: keep the same real day instead of the same numbers
@@ -756,9 +788,9 @@ function onEditorModeSwitch() {
     refreshEditorOptions(v);
     if (from.calendar !== to.calendar && from.repeat !== 'weekly' && to.repeat !== 'weekly') {
         // A one-time date already names the day, so the "(Tue, Dec 15, 2026)" part would repeat it
-        $('ev-convert-hint').textContent = 'Converted from ' + describeDate(before, from.repeat, from.calendar) +
+        $('ev-convert-hint').textContent = t('convertedFrom', { what: describeDate(before, from.repeat, from.calendar) }) +
             (from.repeat === 'once' ? '' : ' (' + formatDate(jd, true) + ')') +
-            (LunarCal.jdToLunar(jd).leap && to.calendar === 'lunar' ? ', a leap month' : '');
+            (LunarCal.jdToLunar(jd).leap && to.calendar === 'lunar' ? t('convertedLeap') : '');
     }
 }
 
@@ -784,7 +816,7 @@ function openEditor(id, forJd) {
     state.editingId = event ? event.id : null;
     state.editor = { repeat: repeat, calendar: calendar, anchorJd: event ? null : (forJd || todayJd()) };
     $('ev-convert-hint').textContent = '';
-    $('event-modal-title').textContent = event ? 'Edit event' : 'Add event';
+    $('event-modal-title').textContent = t(event ? 'editEvent' : 'addEvent');
     $('ev-title').value = event ? event.title : '';
     $('ev-notes').value = event ? event.notes : '';
     $('ev-start').value = event && event.startDate ? event.startDate : '';
@@ -806,18 +838,18 @@ function closeEditor() {
 function saveEditor(e) {
     e.preventDefault();
     if (!$('ev-title').value.trim()) {
-        $('ev-error').textContent = 'Enter a title.';
+        $('ev-error').textContent = t('errTitle');
         $('ev-title').focus();
         return;
     }
     var fields = editorFields(state.editingId || LunarEvents.newEventId());
     if (fields.startDate && fields.endDate && fields.endDate < fields.startDate) {
-        $('ev-error').textContent = 'The end date is before the start date.';
+        $('ev-error').textContent = t('errEndBeforeStart');
         return;
     }
     var event = LunarEvents.sanitizeEvent(fields);
     if (!event) {
-        $('ev-error').textContent = 'Check the title and date.';
+        $('ev-error').textContent = t('errCheck');
         return;
     }
     var index = findEventIndex(event.id);
@@ -826,20 +858,20 @@ function saveEditor(e) {
     saveData();
     closeEditor();
     renderAll();
-    showToast('Saved "' + event.title + '"', 'success');
+    showToast(t('toastSaved', { title: event.title }), 'success');
 }
 
 function deleteEditing() {
     var index = findEventIndex(state.editingId);
     if (index === -1) return;
     var event = state.data.events[index];
-    showConfirmDialog('Delete event', 'Delete "' + event.title + '"?', function() {
+    showConfirmDialog(t('deleteTitle'), t('deleteConfirm', { title: event.title }), function() {
         state.data.events.splice(findEventIndex(event.id), 1);
         saveData();
         closeEditor();
         renderAll();
-        showToast('Deleted "' + event.title + '"');
-    }, 'Delete', true);
+        showToast(t('toastDeleted', { title: event.title }));
+    }, t('delete'), true);
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -849,7 +881,7 @@ function deleteEditing() {
 function exportIcs() {
     var includeBuiltIns = $('export-builtins').checked;
     if (!includeBuiltIns && state.data.events.length === 0) {
-        showToast('No events to export. Add some under My events.', 'error');
+        showToast(t('exportNone'), 'error');
         return;
     }
     // Personal events are always exported; built-ins follow the Show settings when included.
@@ -877,20 +909,24 @@ function exportIcs() {
     a.click();
     a.remove();
     setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-    showToast('Downloaded ' + entries.length + ' entries' + (series ? ', ' + series + ' repeating' : '') +
-        ' (' + year + '-' + (year + EXPORT_YEARS) + ')', 'success');
+    showToast(t('exportDone', {
+        n: entries.length,
+        series: series ? t('exportSeries', { n: series }) : '',
+        from: year,
+        to: year + EXPORT_YEARS
+    }), 'success');
 }
 
 function copyText(id) {
     var text = $(id).textContent;
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(function() {
-            showToast('Copied', 'success');
+            showToast(t('copied'), 'success');
         }).catch(function() {
-            showToast('Copy failed. Select the link and copy it manually.', 'error');
+            showToast(t('copyFailed'), 'error');
         });
     } else {
-        showToast('Copy is not available here. Select the link and copy it manually.', 'error');
+        showToast(t('copyUnavailable'), 'error');
     }
 }
 
@@ -988,6 +1024,12 @@ function wireEvents() {
     }
     $('language-select').addEventListener('change', function(e) {
         state.data.settings.language = e.target.value === 'en' ? 'en' : 'vi';
+        saveData();
+        renderAll();
+    });
+    $('date-format-select').addEventListener('change', function(e) {
+        var value = e.target.value;
+        state.data.settings.dateFormat = value === 'mdy' || value === 'ymd' ? value : 'dmy';
         saveData();
         renderAll();
     });

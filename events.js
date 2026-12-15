@@ -51,8 +51,11 @@
         return root.LunarCal;
     }
 
+    var DATE_FORMATS = ['dmy', 'mdy', 'ymd'];
+
+    // language: UI and built-in event names; dateFormat: dmy = dd/mm/yyyy, mdy = mm/dd/yyyy, ymd = yyyy-mm-dd
     function defaultSettings() {
-        return { language: 'vi', show: { personal: true, festival: true, holiday: true, term: true, monthly: true } };
+        return { language: 'vi', dateFormat: 'dmy', show: { personal: true, festival: true, holiday: true, term: true, monthly: true } };
     }
 
     function pad2(n) {
@@ -414,6 +417,7 @@
         var s = raw.settings;
         if (s && typeof s === 'object') {
             if (s.language === 'vi' || s.language === 'en') data.settings.language = s.language;
+            if (DATE_FORMATS.indexOf(s.dateFormat) !== -1) data.settings.dateFormat = s.dateFormat;
             if (s.show && typeof s.show === 'object') {
                 CATEGORIES.forEach(function(c) {
                     if (typeof s.show[c] === 'boolean') data.settings.show[c] = s.show[c];

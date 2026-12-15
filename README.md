@@ -6,6 +6,7 @@ See what's coming up this week or next month on both the solar and the Vietnames
 
 ## Features
 
+- **Vietnamese or English**: the app is in Vietnamese by default and shows dates as dd/mm/yyyy. Change the language or the date format (dd/mm/yyyy, mm/dd/yyyy, yyyy-mm-dd) in Settings.
 - **Upcoming**: events for this week, next week, this month or next month, grouped by day with the lunar date.
 - **My events**: add events that happen once or repeat weekly, monthly or yearly, on lunar or solar dates. Lunar day 30 moves to day 29 in a short month. A yearly lunar event can also repeat in the leap month.
 - **Google Drive backup**: back up and restore your events through [Safe Place](https://dat5ngon.github.io/safe-place/).

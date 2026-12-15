@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -34,27 +34,28 @@
     </script>
 </head>
 <body>
+    <!-- Text below is the Vietnamese default; i18n.js replaces every [data-i18n*] for the chosen language -->
     <div class="app">
         <header class="app-header">
             <h1>Event Reminders</h1>
-            <p class="subtitle">Solar &amp; lunar calendar</p>
+            <p class="subtitle" data-i18n="appSubtitle">Lịch dương &amp; âm</p>
         </header>
 
         <nav class="tabs" role="tablist">
-            <button type="button" class="tab" role="tab" data-view="calendar">Calendar</button>
-            <button type="button" class="tab" role="tab" data-view="list">List</button>
-            <button type="button" class="tab" role="tab" data-view="events">My events</button>
-            <button type="button" class="tab" role="tab" data-view="settings">Settings</button>
+            <button type="button" class="tab" role="tab" data-view="calendar" data-i18n="tabCalendar">Lịch</button>
+            <button type="button" class="tab" role="tab" data-view="list" data-i18n="tabList">Danh sách</button>
+            <button type="button" class="tab" role="tab" data-view="events" data-i18n="tabEvents">Sự kiện của tôi</button>
+            <button type="button" class="tab" role="tab" data-view="settings" data-i18n="tabSettings">Cài đặt</button>
         </nav>
 
         <!-- Today card (List and My events views) -->
         <section id="today-card" class="today-card">
             <div>
-                <p class="today-label">Today</p>
+                <p class="today-label" data-i18n="todayLabel">Hôm nay</p>
                 <p id="today-date" class="today-date"></p>
                 <p id="today-lunar" class="today-lunar"></p>
             </div>
-            <button type="button" class="fab" data-add-event aria-label="Add event">+</button>
+            <button type="button" class="fab" data-add-event data-i18n-aria="addEvent" aria-label="Thêm sự kiện">+</button>
         </section>
 
         <main>
@@ -70,26 +71,24 @@
                         <ul id="sel-events" class="sel-events"></ul>
                         <p id="later-label" class="later-label"></p>
                         <ul id="later-events" class="later-events"></ul>
-                        <button type="button" class="panel-add" data-add-event>+ Add event on this day</button>
+                        <button type="button" class="panel-add" data-add-event data-i18n="addOnDay">+ Thêm sự kiện vào ngày này</button>
                     </aside>
                     <div class="month-panel">
                         <div class="year-row">
-                            <button type="button" id="today-btn" class="link-btn">Today</button>
+                            <button type="button" id="today-btn" class="link-btn" data-i18n="todayBtn">Hôm nay</button>
                             <div class="year-nav">
-                                <button type="button" id="year-prev" class="icon-btn" aria-label="Previous year">&#8249;</button>
+                                <button type="button" id="year-prev" class="icon-btn" data-i18n-aria="prevYear" aria-label="Năm trước">&#8249;</button>
                                 <span id="cal-year" class="cal-year"></span>
-                                <button type="button" id="year-next" class="icon-btn" aria-label="Next year">&#8250;</button>
+                                <button type="button" id="year-next" class="icon-btn" data-i18n-aria="nextYear" aria-label="Năm sau">&#8250;</button>
                             </div>
                         </div>
-                        <div id="month-strip" class="month-strip" role="group" aria-label="Month"></div>
-                        <div class="weekdays" aria-hidden="true">
-                            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
-                        </div>
+                        <div id="month-strip" class="month-strip" role="group" data-i18n-aria="month" aria-label="Tháng"></div>
+                        <div id="weekday-row" class="weekdays" aria-hidden="true"></div>
                         <div id="cal-grid" class="cal-grid" role="grid"></div>
                         <div class="legend" aria-hidden="true">
-                            <span><i class="dot cat-personal"></i>My event</span>
-                            <span><i class="dot cat-festival"></i>Festival</span>
-                            <span><i class="dot cat-holiday"></i>Holiday</span>
+                            <span><i class="dot cat-personal"></i><span data-i18n="catPersonal">Sự kiện của tôi</span></span>
+                            <span><i class="dot cat-festival"></i><span data-i18n="catFestival">Lễ tết</span></span>
+                            <span><i class="dot cat-holiday"></i><span data-i18n="catHoliday">Ngày lễ</span></span>
                         </div>
                     </div>
                 </div>
@@ -97,11 +96,11 @@
 
             <!-- List -->
             <section id="view-list" class="view" role="tabpanel" hidden>
-                <div class="segmented" role="group" aria-label="Range">
-                    <button type="button" class="seg" data-range="this-week">This week</button>
-                    <button type="button" class="seg" data-range="next-week">Next week</button>
-                    <button type="button" class="seg" data-range="this-month">This month</button>
-                    <button type="button" class="seg" data-range="next-month">Next month</button>
+                <div class="segmented" role="group" data-i18n-aria="range" aria-label="Khoảng thời gian">
+                    <button type="button" class="seg" data-range="this-week" data-i18n="thisWeek">Tuần này</button>
+                    <button type="button" class="seg" data-range="next-week" data-i18n="nextWeek">Tuần sau</button>
+                    <button type="button" class="seg" data-range="this-month" data-i18n="thisMonth">Tháng này</button>
+                    <button type="button" class="seg" data-range="next-month" data-i18n="nextMonth">Tháng sau</button>
                 </div>
                 <p id="range-label" class="section-label"></p>
                 <div id="upcoming-list" class="timeline"></div>
@@ -109,71 +108,78 @@
 
             <!-- My events -->
             <section id="view-events" class="view" role="tabpanel" hidden>
-                <p class="section-label">Your events, soonest first</p>
+                <p class="section-label" data-i18n="eventsSection">Sự kiện của bạn, gần nhất trước</p>
                 <div id="event-list" class="event-list"></div>
             </section>
 
             <!-- Settings -->
             <section id="view-settings" class="view" role="tabpanel" hidden>
                 <div class="card">
-                    <h2>Appearance</h2>
-                    <label class="field">Theme
-                        <select id="theme-select">
-                            <option value="system">Same as device</option>
-                            <option value="light">Light</option>
-                            <option value="dark">Dark</option>
-                        </select>
-                    </label>
-                    <div class="field">Theme color
-                        <div class="swatches">
-                            <div id="accent-swatches" class="swatch-list" role="radiogroup" aria-label="Theme color"></div>
-                            <label class="custom-color" id="accent-custom">
-                                <input type="color" id="accent-input" aria-label="Custom theme color">
-                                Custom
-                            </label>
-                        </div>
-                    </div>
-                    <label class="field">Built-in event names
+                    <h2 data-i18n="appearance">Giao diện</h2>
+                    <label class="field"><span data-i18n="language">Ngôn ngữ</span>
                         <select id="language-select">
                             <option value="vi">Tiếng Việt</option>
                             <option value="en">English</option>
                         </select>
                     </label>
-                </div>
-
-                <div class="card">
-                    <h2>Show</h2>
-                    <label class="check"><input type="checkbox" data-show="personal"> My events</label>
-                    <label class="check"><input type="checkbox" data-show="festival"> Lunar festivals (Tết, Trung Thu, Vu Lan...)</label>
-                    <label class="check"><input type="checkbox" data-show="monthly"> Lunar 1st and 15th (Mùng 1, Rằm)</label>
-                    <label class="check"><input type="checkbox" data-show="holiday"> Solar holidays</label>
-                    <label class="check"><input type="checkbox" data-show="term"> Thanh Minh</label>
-                </div>
-
-                <div class="card">
-                    <h2>Google Drive backup</h2>
-                    <p class="hint">Saves your events and settings to <code>SafePlace/event-reminders/events.json</code>. Sign in to Safe Place first.</p>
-                    <div class="row">
-                        <button type="button" id="backup-btn" class="btn">Back up</button>
-                        <button type="button" id="restore-btn" class="btn">Restore</button>
+                    <label class="field"><span data-i18n="dateFormat">Định dạng ngày</span>
+                        <select id="date-format-select">
+                            <option value="dmy">dd/mm/yyyy</option>
+                            <option value="mdy">mm/dd/yyyy</option>
+                            <option value="ymd">yyyy-mm-dd</option>
+                        </select>
+                    </label>
+                    <label class="field"><span data-i18n="theme">Chủ đề</span>
+                        <select id="theme-select">
+                            <option value="system" data-i18n="themeSystem">Theo thiết bị</option>
+                            <option value="light" data-i18n="themeLight">Sáng</option>
+                            <option value="dark" data-i18n="themeDark">Tối</option>
+                        </select>
+                    </label>
+                    <div class="field"><span data-i18n="themeColor">Màu chủ đạo</span>
+                        <div class="swatches">
+                            <div id="accent-swatches" class="swatch-list" role="radiogroup" data-i18n-aria="themeColor" aria-label="Màu chủ đạo"></div>
+                            <label class="custom-color" id="accent-custom">
+                                <input type="color" id="accent-input" data-i18n-aria="customColor" aria-label="Màu tùy chọn">
+                                <span data-i18n="custom">Tùy chọn</span>
+                            </label>
+                        </div>
                     </div>
                 </div>
 
                 <div class="card">
-                    <h2>Add to your phone or PC calendar</h2>
-                    <p class="hint"><strong>Holidays and lunar days</strong> (no personal data): subscribe once and the calendar stays up to date.</p>
+                    <h2 data-i18n="show">Hiển thị</h2>
+                    <label class="check"><input type="checkbox" data-show="personal"> <span data-i18n="showPersonal">Sự kiện của tôi</span></label>
+                    <label class="check"><input type="checkbox" data-show="festival"> <span data-i18n="showFestival">Lễ tết âm lịch (Tết, Trung Thu, Vu Lan...)</span></label>
+                    <label class="check"><input type="checkbox" data-show="monthly"> <span data-i18n="showMonthly">Mùng 1 và Rằm hằng tháng</span></label>
+                    <label class="check"><input type="checkbox" data-show="holiday"> <span data-i18n="showHoliday">Ngày lễ dương lịch</span></label>
+                    <label class="check"><input type="checkbox" data-show="term"> <span data-i18n="showTerm">Tiết Thanh Minh</span></label>
+                </div>
+
+                <div class="card">
+                    <h2 data-i18n="backupTitle">Sao lưu Google Drive</h2>
+                    <p class="hint"><span data-i18n="backupHintBefore">Lưu sự kiện và cài đặt vào </span><code>SafePlace/event-reminders/events.json</code><span data-i18n="backupHintAfter">. Hãy đăng nhập Safe Place trước.</span></p>
+                    <div class="row">
+                        <button type="button" id="backup-btn" class="btn" data-i18n="backup">Sao lưu</button>
+                        <button type="button" id="restore-btn" class="btn" data-i18n="restore">Khôi phục</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2 data-i18n="calTitle">Thêm vào lịch trên điện thoại hoặc máy tính</h2>
+                    <p class="hint"><strong data-i18n="subscribeStrong">Ngày lễ và ngày âm lịch</strong><span data-i18n="subscribeHint"> (không có dữ liệu cá nhân): đăng ký một lần, lịch sẽ tự cập nhật.</span></p>
                     <div class="copy-row">
                         <code id="feed-vi"></code>
-                        <button type="button" class="btn btn-small" data-copy="feed-vi">Copy</button>
+                        <button type="button" class="btn btn-small" data-copy="feed-vi" data-i18n="copy">Sao chép</button>
                     </div>
                     <div class="copy-row">
                         <code id="feed-en"></code>
-                        <button type="button" class="btn btn-small" data-copy="feed-en">Copy</button>
+                        <button type="button" class="btn btn-small" data-copy="feed-en" data-i18n="copy">Sao chép</button>
                     </div>
-                    <p class="hint">Google Calendar (web): Other calendars, From URL. iPhone: Settings, Calendar, Accounts, Add Subscribed Calendar. Outlook: Add calendar, Subscribe from web.</p>
-                    <p class="hint"><strong>My events</strong>: download a file and import it. Import again after you change events.</p>
-                    <label class="check"><input type="checkbox" id="export-builtins"> Also include holidays and lunar days (skip if you subscribed above)</label>
-                    <button type="button" id="export-btn" class="btn btn-primary">Download .ics</button>
+                    <p class="hint" data-i18n="subscribeHow">Google Calendar (web): Lịch khác, Từ URL. iPhone: Cài đặt, Lịch, Tài khoản, Thêm lịch đã đăng ký. Outlook: Thêm lịch, Đăng ký từ web.</p>
+                    <p class="hint"><strong data-i18n="myEventsStrong">Sự kiện của tôi</strong><span data-i18n="myEventsHint">: tải tệp về rồi nhập vào lịch. Nhập lại sau khi thay đổi sự kiện.</span></p>
+                    <label class="check"><input type="checkbox" id="export-builtins"> <span data-i18n="exportBuiltins">Gồm cả ngày lễ và ngày âm lịch (bỏ qua nếu đã đăng ký ở trên)</span></label>
+                    <button type="button" id="export-btn" class="btn btn-primary" data-i18n="download">Tải tệp .ics</button>
                 </div>
             </section>
         </main>
@@ -182,58 +188,58 @@
     <!-- Event editor -->
     <div id="event-modal" class="modal" hidden>
         <form id="event-form" class="modal-card" novalidate>
-            <h2 id="event-modal-title">Add event</h2>
-            <label class="field">Title
+            <h2 id="event-modal-title" data-i18n="addEvent">Thêm sự kiện</h2>
+            <label class="field"><span data-i18n="fTitle">Tiêu đề</span>
                 <input id="ev-title" type="text" maxlength="200" required placeholder="Giỗ ông nội">
             </label>
-            <div class="field">Repeats
+            <div class="field"><span data-i18n="fRepeats">Lặp lại</span>
                 <div class="segmented small four" role="radiogroup">
-                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="once"> Once</label>
-                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="weekly"> Weekly</label>
-                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="monthly"> Monthly</label>
-                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="yearly" checked> Yearly</label>
+                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="once"> <span data-i18n="once">Một lần</span></label>
+                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="weekly"> <span data-i18n="weekly">Hằng tuần</span></label>
+                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="monthly"> <span data-i18n="monthly">Hằng tháng</span></label>
+                    <label class="seg-radio"><input type="radio" name="ev-repeat" value="yearly" checked> <span data-i18n="yearly">Hằng năm</span></label>
                 </div>
             </div>
-            <div class="field" id="ev-calendar-row">Calendar
+            <div class="field" id="ev-calendar-row"><span data-i18n="fCalendar">Lịch</span>
                 <div class="segmented small" role="radiogroup">
-                    <label class="seg-radio"><input type="radio" name="ev-calendar" value="lunar" checked> Lunar</label>
-                    <label class="seg-radio"><input type="radio" name="ev-calendar" value="solar"> Solar</label>
+                    <label class="seg-radio"><input type="radio" name="ev-calendar" value="lunar" checked> <span data-i18n="lunar">Âm lịch</span></label>
+                    <label class="seg-radio"><input type="radio" name="ev-calendar" value="solar"> <span data-i18n="solar">Dương lịch</span></label>
                 </div>
                 <span id="ev-convert-hint" class="convert-hint" role="status"></span>
             </div>
             <div class="row">
-                <label class="field" id="ev-weekday-row">Every
+                <label class="field" id="ev-weekday-row"><span data-i18n="fEvery">Vào</span>
                     <select id="ev-weekday"></select>
                 </label>
-                <label class="field" id="ev-day-row">Day
+                <label class="field" id="ev-day-row"><span data-i18n="fDay">Ngày</span>
                     <select id="ev-day"></select>
                 </label>
-                <label class="field" id="ev-month-row">Month
+                <label class="field" id="ev-month-row"><span data-i18n="fMonth">Tháng</span>
                     <select id="ev-month"></select>
                 </label>
-                <label class="field" id="ev-year-row">Year
+                <label class="field" id="ev-year-row"><span data-i18n="fYear">Năm</span>
                     <select id="ev-year"></select>
                 </label>
             </div>
             <label class="check" id="ev-leap-row"><input type="checkbox" id="ev-leap"> <span id="ev-leap-label"></span></label>
             <div class="row" id="ev-limits-row">
-                <label class="field">Starts (optional)
+                <label class="field"><span data-i18n="fStarts">Bắt đầu (không bắt buộc)</span>
                     <input type="date" id="ev-start" min="1900-01-01" max="2100-12-31">
                 </label>
-                <label class="field">Ends (optional)
+                <label class="field"><span data-i18n="fEnds">Kết thúc (không bắt buộc)</span>
                     <input type="date" id="ev-end" min="1900-01-01" max="2100-12-31">
                 </label>
             </div>
-            <label class="field">Notes
+            <label class="field"><span data-i18n="fNotes">Ghi chú</span>
                 <textarea id="ev-notes" rows="3" maxlength="2000"></textarea>
             </label>
             <p id="ev-preview" class="hint"></p>
             <p id="ev-error" class="error" role="alert"></p>
             <div class="row end">
-                <button type="button" id="ev-delete" class="btn btn-danger">Delete</button>
+                <button type="button" id="ev-delete" class="btn btn-danger" data-i18n="delete">Xóa</button>
                 <span class="spacer"></span>
-                <button type="button" id="ev-cancel" class="btn">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="button" id="ev-cancel" class="btn" data-i18n="cancel">Hủy</button>
+                <button type="submit" class="btn btn-primary" data-i18n="save">Lưu</button>
             </div>
         </form>
     </div>
@@ -244,7 +250,7 @@
             <h2 id="confirm-title"></h2>
             <p id="confirm-message"></p>
             <div class="row end">
-                <button type="button" id="confirm-cancel-btn" class="btn">Cancel</button>
+                <button type="button" id="confirm-cancel-btn" class="btn" data-i18n="cancel">Hủy</button>
                 <button type="button" id="confirm-ok-btn" class="btn btn-primary">OK</button>
             </div>
         </div>
@@ -255,6 +261,7 @@
     <!-- SafePlace (Google Drive) via postMessage -->
     <iframe id="safePlaceFrame" src="https://dat5ngon.github.io/safe-place/" title="Safe Place" style="display:none"></iframe>
 
+    <script src="i18n.js"></script>
     <script src="lunar.js"></script>
     <script src="events.js"></script>
     <script src="ics.js"></script>
