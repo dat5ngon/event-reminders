@@ -140,3 +140,14 @@ test('ICS: escaping, folding, CRLF, all-day dates, no alarms', () => {
     assert.ok(!ics.includes('REFRESH-INTERVAL'));
     assert.ok(I.buildCalendar([], { name: 'x', language: 'vi', now: new Date(), refreshHours: 24 }).includes('REFRESH-INTERVAL;VALUE=DURATION:PT24H'));
 });
+
+test('ICS: a repeating entry gets RRULE after DTEND and only its notes as description', () => {
+    const show = { personal: true, festival: false, holiday: false, term: false, monthly: false };
+    const now = new Date(Date.UTC(2026, 11, 15));
+    const build = (event) => I.buildCalendar(E.exportEntries({ settings: { language: 'vi', show }, events: [event] }, ...yearRange(2026, 2036)), { name: 'x', language: 'vi', now });
+    const ics = build(E.sanitizeEvent({ id: 'gym', title: 'Gym', repeat: 'weekly', weekday: 4, startDate: '2026-12-14', notes: 'Bring shoes' }));
+    assert.ok(ics.includes('\r\nUID:personal-gym-series@event-reminders\r\nDTSTAMP:20261215T000000Z\r\nDTSTART;VALUE=DATE:20261218\r\nDTEND;VALUE=DATE:20261219\r\nRRULE:FREQ=WEEKLY;BYDAY=FR\r\nSUMMARY:Gym\r\nDESCRIPTION:Bring shoes\r\n'));
+    assert.equal(ics.match(/BEGIN:VEVENT/g).length, 1);
+    const noNotes = build(E.sanitizeEvent({ id: 'r', title: 'Rent', repeat: 'monthly', calendar: 'solar', day: 1 }));
+    assert.ok(!noNotes.includes('DESCRIPTION:'), 'no empty DESCRIPTION line');
+});

@@ -852,20 +852,22 @@ function exportIcs() {
         showToast('No events to export. Add some under My events.', 'error');
         return;
     }
-    // Personal events are always exported; built-ins follow the Show settings when included
+    // Personal events are always exported; built-ins follow the Show settings when included.
+    // Solar and weekly repeats become one repeating entry each; lunar dates are listed day by day.
     var settings = {
         language: state.data.settings.language,
         show: includeBuiltIns
-            ? Object.assign({}, state.data.settings.show, { personal: true })
+            ? state.data.settings.show
             : { personal: true, festival: false, holiday: false, term: false, monthly: false }
     };
     var year = LunarCal.jdToDate(todayJd()).year;
-    var occurrences = LunarEvents.occurrences(
+    var entries = LunarEvents.exportEntries(
         { settings: settings, events: state.data.events },
         LunarCal.jdFromDate(1, 1, year),
         LunarCal.jdFromDate(31, 12, year + EXPORT_YEARS)
     );
-    var ics = LunarIcs.buildCalendar(occurrences, { name: 'Event Reminders', language: settings.language, now: new Date() });
+    var series = entries.filter(function(o) { return o.rrule; }).length;
+    var ics = LunarIcs.buildCalendar(entries, { name: 'Event Reminders', language: settings.language, now: new Date() });
     var blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var a = el('a');
@@ -875,7 +877,8 @@ function exportIcs() {
     a.click();
     a.remove();
     setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-    showToast('Downloaded ' + occurrences.length + ' events (' + year + '-' + (year + EXPORT_YEARS) + ')', 'success');
+    showToast('Downloaded ' + entries.length + ' entries' + (series ? ', ' + series + ' repeating' : '') +
+        ' (' + year + '-' + (year + EXPORT_YEARS) + ')', 'success');
 }
 
 function copyText(id) {

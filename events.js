@@ -241,6 +241,28 @@
         });
     }
 
+    // Entries for an .ics export: built-ins (per data.settings.show) and lunar/one-time personal events as single
+    // days in [fromJd, toJd]; solar and weekly repeating events as one entry with an `rrule`, starting on their
+    // first date on or after fromJd (or their start date) and running past toJd until their end date, if any
+    function exportEntries(data, fromJd, toJd) {
+        var builtInSettings = { language: data.settings.language, show: {} };
+        CATEGORIES.forEach(function(c) { builtInSettings.show[c] = c !== 'personal' && data.settings.show[c]; });
+        var out = occurrences({ settings: builtInSettings, events: [] }, fromJd, toJd);
+        data.events.forEach(function(event) {
+            var rrule = rruleFor(event);
+            if (!rrule) {
+                addPersonal(event, fromJd, toJd, out);
+                return;
+            }
+            var first = nextOccurrence(event, fromJd);
+            if (!first || first.jd > toJd) return;
+            first.uid = 'personal-' + event.id + '-series';
+            first.rrule = rrule;
+            out.push(first);
+        });
+        return out.sort(function(a, b) { return a.jd - b.jd || (a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0); });
+    }
+
     // Next occurrence of one personal event on or after fromJd (or its start date, if later), within about 14 months
     function nextOccurrence(event, fromJd) {
         var out = [];
@@ -273,6 +295,28 @@
         if (event.day > lunarMonthLength(event.year, event.month, event.leap)) return null;
         var date = C.lunarToSolar({ year: event.year, month: event.month, day: event.day, leap: event.leap });
         return date ? C.jdFromDate(date.day, date.month, date.year) : null;
+    }
+
+    var RRULE_DAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
+    // RFC 5545 RRULE value for a repeating event, or null when it has no RRULE form (lunar dates, one-time events).
+    // Matches addPersonal: solar day 29-31 falls back to the last day of shorter months, Feb 29 to Feb 28.
+    function rruleFor(event) {
+        var until = event.endDate ? ';UNTIL=' + event.endDate.replace(/-/g, '') : '';
+        if (event.repeat === 'weekly') return 'FREQ=WEEKLY;BYDAY=' + RRULE_DAYS[event.weekday] + until;
+        if (event.calendar !== 'solar') return null;
+        if (event.repeat === 'monthly') {
+            if (event.day <= 28) return 'FREQ=MONTHLY;BYMONTHDAY=' + event.day + until;
+            // The latest of days 28..day that the month has, e.g. day 31 -> Feb 28, Apr 30
+            var days = [];
+            for (var d = 28; d <= event.day; d++) days.push(d);
+            return 'FREQ=MONTHLY;BYMONTHDAY=' + days.join(',') + ';BYSETPOS=-1' + until;
+        }
+        if (event.repeat === 'yearly') {
+            var byDay = event.month === 2 && event.day === 29 ? '-1' : String(event.day);
+            return 'FREQ=YEARLY;BYMONTH=' + event.month + ';BYMONTHDAY=' + byDay + until;
+        }
+        return null;
     }
 
     function isInt(v, min, max) {
@@ -404,6 +448,8 @@
         nextOccurrence: nextOccurrence,
         occursOn: occursOn,
         isoToJd: isoToJd,
+        rruleFor: rruleFor,
+        exportEntries: exportEntries,
         onceJd: onceJd,
         lunarMonthLength: lunarMonthLength,
         REPEATS: REPEATS,

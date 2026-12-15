@@ -46,13 +46,16 @@
         return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     }
 
+    // A repeating entry's lunar date changes every time, so it only gets the notes
     function describe(occurrence, lang) {
         var E = root.LunarEvents;
+        if (occurrence.rrule) return occurrence.notes || '';
         var lines = [E.lunarLabel(occurrence.lunar, lang)];
         if (occurrence.notes) lines.push(occurrence.notes);
         return lines.join('\n');
     }
 
+    // occurrences: single days; one with an `rrule` (RRULE value) becomes a repeating series starting on its date.
     // options: { name, language, now (Date), refreshHours (optional, for subscribed feeds) }
     function buildCalendar(occurrences, options) {
         var E = root.LunarEvents;
@@ -76,13 +79,13 @@
                 'UID:' + o.uid + '@' + UID_DOMAIN,
                 'DTSTAMP:' + stamp,
                 'DTSTART;VALUE=DATE:' + E.ymd(o.date),
-                'DTEND;VALUE=DATE:' + E.ymd(C.jdToDate(o.jd + 1)),
-                'SUMMARY:' + escapeText(o.title),
-                'DESCRIPTION:' + escapeText(describe(o, options.language)),
-                'CATEGORIES:' + escapeText(o.category),
-                'TRANSP:TRANSPARENT',
-                'END:VEVENT'
+                'DTEND;VALUE=DATE:' + E.ymd(C.jdToDate(o.jd + 1))
             );
+            if (o.rrule) lines.push('RRULE:' + o.rrule);
+            lines.push('SUMMARY:' + escapeText(o.title));
+            var description = describe(o, options.language);
+            if (description) lines.push('DESCRIPTION:' + escapeText(description));
+            lines.push('CATEGORIES:' + escapeText(o.category), 'TRANSP:TRANSPARENT', 'END:VEVENT');
         });
         lines.push('END:VCALENDAR');
         return lines.map(foldLine).join('\r\n') + '\r\n';

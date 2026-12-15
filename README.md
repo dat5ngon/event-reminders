@@ -13,7 +13,7 @@ See what's coming up this week or next month on both the solar and the Vietnames
   - Subscribe to the built-in dates (no personal data) in Google Calendar, iPhone or Outlook:
     - Vietnamese names: `https://dat5ngon.github.io/event-reminders/holidays.ics`
     - English names: `https://dat5ngon.github.io/event-reminders/holidays-en.ics`
-  - Download your own events as an `.ics` file and import it. Import again after you change them.
+  - Download your own events as an `.ics` file and import it. Import again after you change them. Weekly events and solar monthly or yearly events come in as one repeating calendar entry; lunar dates come in one entry per year or month, because calendar apps cannot repeat by the lunar calendar.
 
 ## How to subscribe
 

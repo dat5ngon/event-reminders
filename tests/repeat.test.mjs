@@ -107,6 +107,47 @@ test('start/end validation: real dates, end not before start, empty means none, 
     assert.ok(!('startDate' in ev({ repeat: 'once', calendar: 'solar', year: 2027, month: 1, day: 2, startDate: '2026-01-01' })));
 });
 
+// Rule strings and DTSTARTs below were cross-checked with python-dateutil: expanding each RRULE from its
+// DTSTART gave exactly the dates the app shows for 2026-2036.
+test('rruleFor: weekly and solar repeats, matching the app (day 29-31 -> month end, Feb 29 -> Feb 28)', () => {
+    const r = (fields) => E.rruleFor(ev(fields));
+    assert.equal(r({ repeat: 'weekly', weekday: 0 }), 'FREQ=WEEKLY;BYDAY=MO');
+    assert.equal(r({ repeat: 'weekly', weekday: 6, endDate: '2027-03-01' }), 'FREQ=WEEKLY;BYDAY=SU;UNTIL=20270301');
+    assert.equal(r({ repeat: 'monthly', calendar: 'solar', day: 15 }), 'FREQ=MONTHLY;BYMONTHDAY=15');
+    assert.equal(r({ repeat: 'monthly', calendar: 'solar', day: 28 }), 'FREQ=MONTHLY;BYMONTHDAY=28');
+    assert.equal(r({ repeat: 'monthly', calendar: 'solar', day: 30 }), 'FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1');
+    assert.equal(r({ repeat: 'monthly', calendar: 'solar', day: 31 }), 'FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1');
+    assert.equal(r({ repeat: 'yearly', calendar: 'solar', month: 2, day: 29 }), 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1');
+    assert.equal(r({ repeat: 'yearly', calendar: 'solar', month: 6, day: 20, endDate: '2030-06-20' }), 'FREQ=YEARLY;BYMONTH=6;BYMONTHDAY=20;UNTIL=20300620');
+    assert.equal(r({ repeat: 'yearly', calendar: 'lunar', month: 3, day: 10 }), null);
+    assert.equal(r({ repeat: 'monthly', calendar: 'lunar', day: 1 }), null);
+    assert.equal(r({ repeat: 'once', calendar: 'solar', year: 2027, month: 1, day: 1 }), null);
+});
+
+test('exportEntries: one series per solar/weekly repeat, lunar and one-time events day by day', () => {
+    const show = { personal: true, festival: false, holiday: false, term: false, monthly: false };
+    const events = [
+        ev({ id: 'w', repeat: 'weekly', weekday: 6, startDate: '2026-12-08', endDate: '2027-03-01' }),
+        ev({ id: 'm', repeat: 'monthly', calendar: 'solar', day: 31, startDate: '2027-02-10' }),
+        ev({ id: 'l', repeat: 'yearly', calendar: 'lunar', month: 3, day: 10 }),
+        ev({ id: 'o', repeat: 'once', calendar: 'solar', year: 2027, month: 3, day: 8 }),
+        ev({ id: 'ended', repeat: 'weekly', weekday: 0, endDate: '2025-12-31' })
+    ];
+    const entries = E.exportEntries({ settings: { language: 'vi', show }, events }, jd(2026, 1, 1), jd(2036, 12, 31));
+    const series = entries.filter((o) => o.rrule).map((o) => o.uid + ' ' + E.isoDate(o.date) + ' ' + o.rrule);
+    assert.deepEqual(series.sort(), [
+        'personal-m-series 2027-02-28 FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1',
+        'personal-w-series 2026-12-13 FREQ=WEEKLY;BYDAY=SU;UNTIL=20270301'
+    ]);
+    assert.equal(entries.filter((o) => o.uid.startsWith('personal-l-')).length, 11, 'lunar yearly: one entry per year 2026-2036');
+    assert.deepEqual(entries.filter((o) => o.uid.startsWith('personal-o-')).map((o) => E.isoDate(o.date)), ['2027-03-08']);
+    assert.ok(!entries.some((o) => o.uid.startsWith('personal-ended')), 'ended series is left out');
+
+    // Built-ins follow the show settings and stay day by day
+    const withBuiltIns = E.exportEntries({ settings: { language: 'vi', show: { ...show, holiday: true } }, events: [] }, jd(2026, 1, 1), jd(2026, 12, 31));
+    assert.ok(withBuiltIns.length >= 9 && withBuiltIns.every((o) => !o.rrule && o.category === 'holiday'));
+});
+
 test('sanitizeEvent keeps only the fields each repeat uses and rejects bad repeats', () => {
     assert.deepEqual(Object.keys(ev({ repeat: 'monthly', calendar: 'lunar', day: 5, month: 9, year: 2000 })), ['id', 'title', 'repeat', 'calendar', 'day', 'notes']);
     assert.deepEqual(Object.keys(ev({ repeat: 'once', calendar: 'solar', year: 2027, month: 1, day: 2 })), ['id', 'title', 'repeat', 'calendar', 'year', 'month', 'day', 'leap', 'notes']);
