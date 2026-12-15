@@ -1,0 +1,284 @@
+// Lunar Reminders -- built-in dates, personal events, validation and expansion to concrete days.
+// Depends on window.LunarCal (lunar.js). Exposes window.LunarEvents.
+
+(function(root) {
+    'use strict';
+
+    var CATEGORIES = ['personal', 'festival', 'holiday', 'term', 'monthly'];
+    var ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+    var MAX_TITLE = 200;
+    var MAX_NOTES = 2000;
+    var MAX_EVENTS = 500;
+
+    var LUNAR_FESTIVALS = [
+        { key: 'tet', month: 1, day: 1, vi: 'Tết Nguyên Đán', en: 'Lunar New Year (Tết)' },
+        { key: 'tet-2', month: 1, day: 2, vi: 'Mùng 2 Tết', en: 'Tết, day 2' },
+        { key: 'tet-3', month: 1, day: 3, vi: 'Mùng 3 Tết', en: 'Tết, day 3' },
+        { key: 'nguyen-tieu', month: 1, day: 15, vi: 'Tết Nguyên Tiêu (Rằm tháng Giêng)', en: 'Lantern Festival (first full moon)' },
+        { key: 'han-thuc', month: 3, day: 3, vi: 'Tết Hàn Thực', en: 'Cold Food Festival' },
+        { key: 'hung-vuong', month: 3, day: 10, vi: 'Giỗ Tổ Hùng Vương', en: 'Hung Kings\' Commemoration Day' },
+        { key: 'phat-dan', month: 4, day: 15, vi: 'Lễ Phật Đản', en: 'Buddha\'s Birthday' },
+        { key: 'doan-ngo', month: 5, day: 5, vi: 'Tết Đoan Ngọ', en: 'Double Fifth Festival' },
+        { key: 'vu-lan', month: 7, day: 15, vi: 'Lễ Vu Lan (Rằm tháng Bảy)', en: 'Vu Lan Festival (7th month full moon)' },
+        { key: 'trung-thu', month: 8, day: 15, vi: 'Tết Trung Thu', en: 'Mid-Autumn Festival' },
+        { key: 'ong-tao', month: 12, day: 23, vi: 'Ông Công Ông Táo', en: 'Kitchen Gods\' Day' }
+    ];
+
+    var NEW_YEARS_EVE = { key: 'giao-thua', vi: 'Giao thừa', en: 'Lunar New Year\'s Eve' };
+
+    var SOLAR_HOLIDAYS = [
+        { key: 'new-year', month: 1, day: 1, vi: 'Tết Dương lịch', en: 'New Year\'s Day' },
+        { key: 'womens-day', month: 3, day: 8, vi: 'Quốc tế Phụ nữ', en: 'International Women\'s Day' },
+        { key: 'reunification', month: 4, day: 30, vi: 'Ngày Giải phóng miền Nam', en: 'Reunification Day' },
+        { key: 'labour-day', month: 5, day: 1, vi: 'Quốc tế Lao động', en: 'International Workers\' Day' },
+        { key: 'children-day', month: 6, day: 1, vi: 'Quốc tế Thiếu nhi', en: 'International Children\'s Day' },
+        { key: 'national-day', month: 9, day: 2, vi: 'Quốc khánh', en: 'National Day' },
+        { key: 'vn-womens-day', month: 10, day: 20, vi: 'Ngày Phụ nữ Việt Nam', en: 'Vietnamese Women\'s Day' },
+        { key: 'teachers-day', month: 11, day: 20, vi: 'Ngày Nhà giáo Việt Nam', en: 'Vietnamese Teachers\' Day' },
+        { key: 'christmas', month: 12, day: 25, vi: 'Giáng sinh', en: 'Christmas Day' }
+    ];
+
+    // Solar terms: sun longitude in degrees and an approximate date to search around
+    var SOLAR_TERMS = [
+        { key: 'thanh-minh', longitude: 15, month: 4, day: 5, vi: 'Tiết Thanh Minh', en: 'Qingming (Thanh Minh)' }
+    ];
+
+    var FESTIVAL_BY_DATE = {};
+    LUNAR_FESTIVALS.forEach(function(f) { FESTIVAL_BY_DATE[f.month + '/' + f.day] = f; });
+
+    function cal() {
+        return root.LunarCal;
+    }
+
+    function defaultSettings() {
+        return { language: 'vi', show: { personal: true, festival: true, holiday: true, term: true, monthly: true } };
+    }
+
+    function pad2(n) {
+        return (n < 10 ? '0' : '') + n;
+    }
+
+    function ymd(date) {
+        return date.year + pad2(date.month) + pad2(date.day);
+    }
+
+    function isoDate(date) {
+        return date.year + '-' + pad2(date.month) + '-' + pad2(date.day);
+    }
+
+    function isLeapYear(year) {
+        return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    }
+
+    function daysInMonth(year, month) {
+        return new Date(Date.UTC(year, month, 0)).getUTCDate();
+    }
+
+    function monthName(month, leap, lang) {
+        if (lang === 'en') return 'month ' + month + (leap ? ' (leap)' : '');
+        var name = month === 1 ? 'Giêng' : month === 12 ? 'Chạp' : String(month);
+        return 'tháng ' + name + (leap ? ' nhuận' : '');
+    }
+
+    function lunarLabel(lunar, lang) {
+        var year = cal().canChiYear(lunar.year);
+        return lang === 'en'
+            ? 'Lunar ' + lunar.day + '/' + lunar.month + (lunar.leap ? ' (leap)' : '') + ', ' + year
+            : 'Âm lịch ' + lunar.day + '/' + lunar.month + (lunar.leap ? ' nhuận' : '') + ' năm ' + year;
+    }
+
+    // Solar date of a lunar date; day 30 falls back to day 29 when the month is short
+    function lunarToSolarClamped(year, month, day, leap) {
+        var C = cal();
+        var solar = C.lunarToSolar({ year: year, month: month, day: day, leap: leap });
+        if (!solar || day !== 30) return solar;
+        return C.solarToLunar(solar).day === 30 ? solar : C.lunarToSolar({ year: year, month: month, day: 29, leap: leap });
+    }
+
+    function makeOccurrence(key, jd, lunar, title, category, extra) {
+        var date = cal().jdToDate(jd);
+        return {
+            uid: key + '-' + ymd(date),
+            jd: jd,
+            date: date,
+            lunar: lunar,
+            title: title,
+            category: category,
+            eventId: extra && extra.eventId ? extra.eventId : null,
+            notes: extra && extra.notes ? extra.notes : ''
+        };
+    }
+
+    function addBuiltIns(settings, fromJd, toJd, out) {
+        var C = cal();
+        var show = settings.show;
+        var lang = settings.language;
+        var jd, y;
+
+        if (show.monthly || show.festival) {
+            var lunar = C.jdToLunar(fromJd);
+            for (jd = fromJd; jd <= toJd; jd++) {
+                var next = C.jdToLunar(jd + 1);
+                var festival = lunar.leap ? null : FESTIVAL_BY_DATE[lunar.month + '/' + lunar.day];
+                if (show.festival && festival) {
+                    out.push(makeOccurrence('festival-' + festival.key, jd, lunar, festival[lang], 'festival'));
+                } else if (show.monthly && (lunar.day === 1 || lunar.day === 15)) {
+                    var month = monthName(lunar.month, lunar.leap, lang);
+                    var title = lunar.day === 1
+                        ? (lang === 'en' ? 'Lunar 1st, ' + month : 'Mùng 1 ' + month)
+                        : (lang === 'en' ? 'Full moon, ' + month : 'Rằm ' + month);
+                    out.push(makeOccurrence('monthly-' + (lunar.day === 1 ? 'first' : 'full-moon'), jd, lunar, title, 'monthly'));
+                }
+                if (show.festival && !next.leap && next.month === 1 && next.day === 1) {
+                    out.push(makeOccurrence('festival-' + NEW_YEARS_EVE.key, jd, lunar, NEW_YEARS_EVE[lang], 'festival'));
+                }
+                lunar = next;
+            }
+        }
+
+        var firstYear = C.jdToDate(fromJd).year;
+        var lastYear = C.jdToDate(toJd).year;
+        for (y = firstYear; y <= lastYear; y++) {
+            if (show.holiday) {
+                SOLAR_HOLIDAYS.forEach(function(h) {
+                    var hjd = C.jdFromDate(h.day, h.month, y);
+                    if (hjd >= fromJd && hjd <= toJd) out.push(makeOccurrence('holiday-' + h.key, hjd, C.jdToLunar(hjd), h[lang], 'holiday'));
+                });
+            }
+            if (show.term) {
+                SOLAR_TERMS.forEach(function(t) {
+                    var date = C.solarTermDay(y, t.longitude, t.month, t.day);
+                    if (!date) return;
+                    var tjd = C.jdFromDate(date.day, date.month, date.year);
+                    if (tjd >= fromJd && tjd <= toJd) out.push(makeOccurrence('term-' + t.key, tjd, C.jdToLunar(tjd), t[lang], 'term'));
+                });
+            }
+        }
+    }
+
+    function addPersonal(event, fromJd, toJd, out) {
+        var C = cal();
+        var firstYear = C.jdToDate(fromJd).year;
+        var lastYear = C.jdToDate(toJd).year;
+        var extra = { eventId: event.id, notes: event.notes };
+        var push = function(jd) {
+            if (jd >= fromJd && jd <= toJd) out.push(makeOccurrence('personal-' + event.id, jd, C.jdToLunar(jd), event.title, 'personal', extra));
+        };
+        var y;
+
+        if (event.calendar === 'solar') {
+            for (y = firstYear; y <= lastYear; y++) {
+                var day = event.month === 2 && event.day === 29 && !isLeapYear(y) ? 28 : event.day;
+                if (day > daysInMonth(y, event.month)) continue;
+                push(C.jdFromDate(day, event.month, y));
+            }
+            return;
+        }
+
+        // Lunar months 11 and 12 fall in the next solar year, so scan one extra lunar year each side
+        for (y = firstYear - 1; y <= lastYear + 1; y++) {
+            var leaps = event.alsoInLeapMonth && C.leapMonthOf(y) === event.month ? [false, true] : [false];
+            for (var i = 0; i < leaps.length; i++) {
+                var date = lunarToSolarClamped(y, event.month, event.day, leaps[i]);
+                if (date) push(C.jdFromDate(date.day, date.month, date.year));
+            }
+        }
+    }
+
+    // All occurrences in [fromJd, toJd] for the enabled categories, sorted by day then category
+    function occurrences(data, fromJd, toJd) {
+        var out = [];
+        addBuiltIns(data.settings, fromJd, toJd, out);
+        if (data.settings.show.personal) {
+            data.events.forEach(function(event) { addPersonal(event, fromJd, toJd, out); });
+        }
+        return out.sort(function(a, b) {
+            return a.jd - b.jd ||
+                CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category) ||
+                (a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
+        });
+    }
+
+    // Next occurrence of one personal event on or after fromJd (within about 14 months)
+    function nextOccurrence(event, fromJd) {
+        var out = [];
+        addPersonal(event, fromJd, fromJd + 430, out);
+        out.sort(function(a, b) { return a.jd - b.jd; });
+        return out[0] || null;
+    }
+
+    function isInt(v, min, max) {
+        return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= min && v <= max;
+    }
+
+    // Validates one untrusted event; returns a clean copy or null
+    function sanitizeEvent(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        if (typeof raw.id !== 'string' || !ID_PATTERN.test(raw.id)) return null;
+        var title = typeof raw.title === 'string' ? raw.title.trim() : '';
+        if (!title || title.length > MAX_TITLE) return null;
+        if (raw.calendar !== 'lunar' && raw.calendar !== 'solar') return null;
+        if (!isInt(raw.month, 1, 12)) return null;
+        // Solar days are checked against a leap year so Feb 29 stays valid
+        var maxDay = raw.calendar === 'lunar' ? 30 : daysInMonth(2024, raw.month);
+        if (!isInt(raw.day, 1, maxDay)) return null;
+        return {
+            id: raw.id,
+            title: title,
+            calendar: raw.calendar,
+            month: raw.month,
+            day: raw.day,
+            alsoInLeapMonth: raw.calendar === 'lunar' && raw.alsoInLeapMonth === true,
+            notes: typeof raw.notes === 'string' ? raw.notes.trim().slice(0, MAX_NOTES) : ''
+        };
+    }
+
+    // Validates untrusted stored or imported data; invalid or duplicate events are dropped and counted
+    function sanitizeData(raw) {
+        var data = { settings: defaultSettings(), events: [] };
+        var dropped = 0;
+        if (!raw || typeof raw !== 'object') return { data: data, dropped: 0 };
+        var s = raw.settings;
+        if (s && typeof s === 'object') {
+            if (s.language === 'vi' || s.language === 'en') data.settings.language = s.language;
+            if (s.show && typeof s.show === 'object') {
+                CATEGORIES.forEach(function(c) {
+                    if (typeof s.show[c] === 'boolean') data.settings.show[c] = s.show[c];
+                });
+            }
+        }
+        if (Array.isArray(raw.events)) {
+            var seen = {};
+            raw.events.forEach(function(e) {
+                var clean = sanitizeEvent(e);
+                if (!clean || seen[clean.id] || data.events.length >= MAX_EVENTS) {
+                    dropped++;
+                    return;
+                }
+                seen[clean.id] = true;
+                data.events.push(clean);
+            });
+        }
+        return { data: data, dropped: dropped };
+    }
+
+    function newEventId() {
+        return 'ev-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 8);
+    }
+
+    root.LunarEvents = {
+        CATEGORIES: CATEGORIES,
+        MAX_TITLE: MAX_TITLE,
+        MAX_NOTES: MAX_NOTES,
+        defaultSettings: defaultSettings,
+        occurrences: occurrences,
+        nextOccurrence: nextOccurrence,
+        sanitizeEvent: sanitizeEvent,
+        sanitizeData: sanitizeData,
+        newEventId: newEventId,
+        lunarLabel: lunarLabel,
+        monthName: monthName,
+        ymd: ymd,
+        isoDate: isoDate
+    };
+})(typeof window !== 'undefined' ? window : globalThis);

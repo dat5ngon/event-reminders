@@ -1,0 +1,89 @@
+# Lunar Reminders -- Project Instructions
+
+## Overview
+
+Static web app (HTML/CSS/JS) that lists upcoming Vietnamese lunar and solar calendar events: lunar 1st and 15th, Tết and other festivals, public holidays, Thanh Minh, and personal events such as death anniversaries and birthdays. Personal events live in `localStorage` and are backed up to Google Drive through the SafePlace iframe + postMessage API. Calendar apps get the built-in dates by subscribing to a static `holidays.ics`, and personal events through an `.ics` download.
+
+## Architecture
+
+```
+index.html      -- tabs (Upcoming, My events, Settings), event editor modal, confirm modal, hidden SafePlace iframe
+style.css       -- dark theme with gold accent, mobile-first
+lunar.js        -- lunar/solar conversion (Ho Ngoc Duc's algorithm, UTC+7). window.LunarCal
+events.js       -- built-in dates, personal event expansion, validation. window.LunarEvents
+ics.js          -- RFC 5545 export (all-day events, no alarms). window.LunarIcs
+sync.js         -- Google Drive backup via SafePlace postMessage
+app.js          -- state, storage, rendering, UI wiring
+holidays.ics    -- generated feed, Vietnamese names (built-ins only, no personal data)
+holidays-en.ics -- generated feed, English names
+tools/build-holidays.mjs -- regenerates both feeds (rolling window)
+tests/*.test.mjs         -- Node tests for lunar.js, events.js, ics.js and the feed window
+.github/workflows/holidays.yml -- monthly rebuild of the feeds
+```
+
+Scripts load in order: `lunar.js` -> `events.js` -> `ics.js` -> `sync.js` -> `app.js`. The first three are IIFEs that attach to `window` (or `globalThis` under Node), so the tests import the same files the browser runs.
+
+### Key concepts
+
+- **UTC+7**: Vietnam's lunar calendar uses UTC+7, China's UTC+8. They differ in some years (Tết 1985, 2007, 2030). Never swap in a Chinese calendar library.
+- **No lunar RRULE**: calendar apps cannot repeat by the lunar calendar, so every occurrence is expanded to a concrete solar date. Feeds use a rolling window from the same month last year to the end of the same month 14 years ahead; exports cover this year + 10.
+- **Rules**: lunar day 30 falls back to 29 in a 29-day month; lunar events use the regular month unless `alsoInLeapMonth`; solar Feb 29 becomes Feb 28 in common years. A festival on the 1st or 15th replaces the generic "Mùng 1"/"Rằm" entry.
+- **Data**: `localStorage['lunar_reminders_data']` = `{ settings: { language, show: { personal, festival, holiday, term, monthly } }, events: [{ id, title, calendar, month, day, alsoInLeapMonth, notes }] }`. Always pass stored or restored data through `LunarEvents.sanitizeData()`.
+- **Stable UIDs**: `<kind>-<key or event id>-<YYYYMMDD>@lunar-reminders`, so re-importing updates rather than duplicates (where the calendar app supports it).
+- **Privacy**: the repo and Pages site are public. Personal events never go into the repo or the feeds.
+
+### SafePlace postMessage protocol
+
+Same as car-nav and music-player. Data is stored at `SafePlace/lunar-reminders/events.json`. Restore merges by event id (new ids added, same ids replaced) and takes the backup's settings.
+
+## Development
+
+### Local server
+
+```bash
+cd C:\04.Confidential\Projects\lunar-reminders
+python -m http.server 3005 --bind 127.0.0.1
+```
+
+Open `http://localhost:3005`. Google Drive backup only works on `https://dat5ngon.github.io` (SafePlace is same-origin only).
+
+### Tests
+
+```bash
+node --test tests/*.test.mjs
+```
+
+Covers published Tết and festival dates, UTC+7 vs UTC+8 differences, leap months, a round trip of every day 1900-2100, event expansion, validation and ICS output.
+
+### Feeds
+
+```bash
+node tools/build-holidays.mjs            # window for the current month
+node tools/build-holidays.mjs 2027-03    # window for a given month
+```
+
+The GitHub Action runs this on the 1st of every month and commits the result, so the feed gains a month at the end and drops one at the start. Rebuilding within the same month gives an identical file (DTSTAMP is the 1st of the build month). GitHub disables scheduled workflows after 60 days without repo activity; if that happens, re-enable it in the Actions tab.
+
+### Deployment
+
+Hosted on GitHub Pages from the `main` branch root.
+
+```bash
+git add -A && git commit -m "description" && git push
+```
+
+GitHub Pages URL: `https://dat5ngon.github.io/lunar-reminders/`
+
+### Repository
+
+- **Personal GitHub**: `dat5ngon/lunar-reminders`
+- **Branch**: `main`
+- **Related project**: `dat5ngon/safe-place` (Google Drive storage API)
+
+## Coding guidelines
+
+1. **No build tools** -- vanilla HTML/CSS/JS, no npm, no bundlers. Node is only used for tests and the feed builder.
+2. **No frameworks** -- DOM manipulation only. Build DOM with `textContent`, never `innerHTML` with user data.
+3. **ES5-style** -- `var`, `function`, promise chains, matching the other apps.
+4. **No OAuth here** -- Google Drive goes through the SafePlace iframe.
+5. **After changing lunar.js or events.js**, run the tests and rebuild the feeds.

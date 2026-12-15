@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lunar Reminders</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23d4a853'/%3E%3Ccircle cx='21' cy='12' r='11' fill='%23121214'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="app-header">
+        <h1>Lunar Reminders</h1>
+        <p id="today-line" class="today-line"></p>
+    </header>
+
+    <nav class="tabs" role="tablist">
+        <button type="button" class="tab active" role="tab" data-view="upcoming" aria-selected="true">Upcoming</button>
+        <button type="button" class="tab" role="tab" data-view="events" aria-selected="false">My events</button>
+        <button type="button" class="tab" role="tab" data-view="settings" aria-selected="false">Settings</button>
+    </nav>
+
+    <main>
+        <!-- Upcoming -->
+        <section id="view-upcoming" class="view" role="tabpanel">
+            <div class="segmented" role="group" aria-label="Range">
+                <button type="button" class="seg" data-range="this-week">This week</button>
+                <button type="button" class="seg" data-range="next-week">Next week</button>
+                <button type="button" class="seg" data-range="this-month">This month</button>
+                <button type="button" class="seg" data-range="next-month">Next month</button>
+            </div>
+            <p id="range-label" class="range-label"></p>
+            <div id="upcoming-list" class="day-list"></div>
+        </section>
+
+        <!-- My events -->
+        <section id="view-events" class="view" role="tabpanel" hidden>
+            <div class="toolbar">
+                <button type="button" id="add-event-btn" class="btn btn-primary">+ Add event</button>
+            </div>
+            <div id="event-list" class="event-list"></div>
+        </section>
+
+        <!-- Settings -->
+        <section id="view-settings" class="view" role="tabpanel" hidden>
+            <div class="card">
+                <h2>Show</h2>
+                <label class="check"><input type="checkbox" data-show="personal"> My events</label>
+                <label class="check"><input type="checkbox" data-show="festival"> Lunar festivals (Tết, Trung Thu, Vu Lan...)</label>
+                <label class="check"><input type="checkbox" data-show="monthly"> Lunar 1st and 15th (Mùng 1, Rằm)</label>
+                <label class="check"><input type="checkbox" data-show="holiday"> Solar holidays</label>
+                <label class="check"><input type="checkbox" data-show="term"> Thanh Minh</label>
+                <label class="field">Built-in event names
+                    <select id="language-select">
+                        <option value="vi">Tiếng Việt</option>
+                        <option value="en">English</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="card">
+                <h2>Google Drive backup</h2>
+                <p class="hint">Saves your events and settings to <code>SafePlace/lunar-reminders/events.json</code>. Sign in to Safe Place first.</p>
+                <div class="row">
+                    <button type="button" id="backup-btn" class="btn">Back up</button>
+                    <button type="button" id="restore-btn" class="btn">Restore</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Add to your phone or PC calendar</h2>
+                <p class="hint"><strong>Holidays and lunar days</strong> (no personal data): subscribe once and the calendar stays up to date.</p>
+                <div class="copy-row">
+                    <code id="feed-vi"></code>
+                    <button type="button" class="btn btn-small" data-copy="feed-vi">Copy</button>
+                </div>
+                <div class="copy-row">
+                    <code id="feed-en"></code>
+                    <button type="button" class="btn btn-small" data-copy="feed-en">Copy</button>
+                </div>
+                <p class="hint">Google Calendar (web): Other calendars, From URL. iPhone: Settings, Calendar, Accounts, Add Subscribed Calendar. Outlook: Add calendar, Subscribe from web.</p>
+                <p class="hint"><strong>My events</strong>: download a file and import it. Import again after you change events.</p>
+                <label class="check"><input type="checkbox" id="export-builtins"> Also include holidays and lunar days (skip if you subscribed above)</label>
+                <button type="button" id="export-btn" class="btn btn-primary">Download .ics</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Event editor -->
+    <div id="event-modal" class="modal" hidden>
+        <form id="event-form" class="modal-card" novalidate>
+            <h2 id="event-modal-title">Add event</h2>
+            <label class="field">Title
+                <input id="ev-title" type="text" maxlength="200" required placeholder="Giỗ ông nội">
+            </label>
+            <div class="field">Calendar
+                <div class="segmented small" role="radiogroup">
+                    <label class="seg-radio"><input type="radio" name="ev-calendar" value="lunar" checked> Lunar</label>
+                    <label class="seg-radio"><input type="radio" name="ev-calendar" value="solar"> Solar</label>
+                </div>
+            </div>
+            <div class="row">
+                <label class="field">Day
+                    <select id="ev-day"></select>
+                </label>
+                <label class="field">Month
+                    <select id="ev-month"></select>
+                </label>
+            </div>
+            <label class="check" id="ev-leap-row"><input type="checkbox" id="ev-leap"> Also in the leap month when the year has one</label>
+            <label class="field">Notes
+                <textarea id="ev-notes" rows="3" maxlength="2000"></textarea>
+            </label>
+            <p id="ev-preview" class="hint"></p>
+            <p id="ev-error" class="error" role="alert"></p>
+            <div class="row end">
+                <button type="button" id="ev-delete" class="btn btn-danger">Delete</button>
+                <span class="spacer"></span>
+                <button type="button" id="ev-cancel" class="btn">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Confirm dialog -->
+    <div id="confirm-modal" class="modal" hidden>
+        <div class="modal-card">
+            <h2 id="confirm-title"></h2>
+            <p id="confirm-message"></p>
+            <div class="row end">
+                <button type="button" id="confirm-cancel-btn" class="btn">Cancel</button>
+                <button type="button" id="confirm-ok-btn" class="btn btn-primary">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast" role="status"></div>
+
+    <!-- SafePlace (Google Drive) via postMessage -->
+    <iframe id="safePlaceFrame" src="https://dat5ngon.github.io/safe-place/" title="Safe Place" style="display:none"></iframe>
+
+    <script src="lunar.js"></script>
+    <script src="events.js"></script>
+    <script src="ics.js"></script>
+    <script src="sync.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

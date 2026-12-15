@@ -1,0 +1,34 @@
+# Lunar Reminders
+
+See what's coming up this week or next month on both the solar and the Vietnamese lunar calendar: Mùng 1 and Rằm, Tết and other festivals, public holidays, and your own dates such as death anniversaries and birthdays.
+
+**Open the app:** https://dat5ngon.github.io/lunar-reminders/
+
+## Features
+
+- **Upcoming**: events for this week, next week, this month or next month, grouped by day with the lunar date.
+- **My events**: add lunar or solar dates that repeat every year. Lunar day 30 moves to day 29 in a short month. You can also mark an event to repeat in the leap month.
+- **Google Drive backup**: back up and restore your events through [Safe Place](https://dat5ngon.github.io/safe-place/).
+- **Calendar sync**:
+  - Subscribe to the built-in dates (no personal data) in Google Calendar, iPhone or Outlook:
+    - Vietnamese names: `https://dat5ngon.github.io/lunar-reminders/holidays.ics`
+    - English names: `https://dat5ngon.github.io/lunar-reminders/holidays-en.ics`
+  - Download your own events as an `.ics` file and import it. Import again after you change them.
+
+## How to subscribe
+
+| Calendar | Steps |
+|---|---|
+| Google Calendar | On the web: Settings, Add calendar, From URL. Paste the feed link. It then shows on Android too. |
+| iPhone / iPad | Settings, Calendar, Accounts, Add Account, Other, Add Subscribed Calendar. |
+| Outlook / Windows | Outlook: Add calendar, Subscribe from web. |
+
+Calendar apps refresh subscriptions on their own schedule (Google can take a day).
+
+## Privacy
+
+Your events stay in your browser and, if you back them up, in your own Google Drive. The public feeds contain only the built-in dates.
+
+## Accuracy
+
+Dates use the Vietnamese lunar calendar (UTC+7), which differs from the Chinese one in some years (for example Tết 2030 is Feb 2 in Vietnam and Feb 3 in China).
