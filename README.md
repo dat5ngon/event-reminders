@@ -1,8 +1,8 @@
-# Lunar Reminders
+# Event Reminders
 
 See what's coming up this week or next month on both the solar and the Vietnamese lunar calendar: Mùng 1 and Rằm, Tết and other festivals, public holidays, and your own dates such as death anniversaries and birthdays.
 
-**Open the app:** https://dat5ngon.github.io/lunar-reminders/
+**Open the app:** https://dat5ngon.github.io/event-reminders/
 
 ## Features
 
@@ -11,8 +11,8 @@ See what's coming up this week or next month on both the solar and the Vietnames
 - **Google Drive backup**: back up and restore your events through [Safe Place](https://dat5ngon.github.io/safe-place/).
 - **Calendar sync**:
   - Subscribe to the built-in dates (no personal data) in Google Calendar, iPhone or Outlook:
-    - Vietnamese names: `https://dat5ngon.github.io/lunar-reminders/holidays.ics`
-    - English names: `https://dat5ngon.github.io/lunar-reminders/holidays-en.ics`
+    - Vietnamese names: `https://dat5ngon.github.io/event-reminders/holidays.ics`
+    - English names: `https://dat5ngon.github.io/event-reminders/holidays-en.ics`
   - Download your own events as an `.ics` file and import it. Import again after you change them.
 
 ## How to subscribe

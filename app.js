@@ -1,8 +1,8 @@
-// Lunar Reminders -- state, storage, rendering and UI wiring.
+// Event Reminders -- state, storage, rendering and UI wiring.
 // Depends on lunar.js (LunarCal), events.js (LunarEvents), ics.js (LunarIcs), sync.js.
 
-var STORAGE_KEY = 'lunar_reminders_data';
-var RANGE_KEY = 'lunar_reminders_range';
+var STORAGE_KEY = 'event_reminders_data';
+var RANGE_KEY = 'event_reminders_range';
 var EXPORT_YEARS = 10;
 var RANGES = ['this-week', 'next-week', 'this-month', 'next-month'];
 var MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -419,12 +419,12 @@ function exportIcs() {
         LunarCal.jdFromDate(1, 1, year),
         LunarCal.jdFromDate(31, 12, year + EXPORT_YEARS)
     );
-    var ics = LunarIcs.buildCalendar(occurrences, { name: 'Lunar Reminders', language: settings.language, now: new Date() });
+    var ics = LunarIcs.buildCalendar(occurrences, { name: 'Event Reminders', language: settings.language, now: new Date() });
     var blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var a = el('a');
     a.href = url;
-    a.download = 'lunar-reminders.ics';
+    a.download = 'event-reminders.ics';
     document.body.appendChild(a);
     a.click();
     a.remove();

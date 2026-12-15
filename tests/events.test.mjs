@@ -131,7 +131,7 @@ test('ICS: escaping, folding, CRLF, all-day dates, no alarms', () => {
     assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n') && ics.endsWith('END:VCALENDAR\r\n'));
     assert.ok(!/[^\r]\n/.test(ics), 'every newline is CRLF');
     for (const line of [
-        'UID:personal-gio-20260426@lunar-reminders', 'DTSTAMP:20261215T010203Z', 'DTSTART;VALUE=DATE:20260426',
+        'UID:personal-gio-20260426@event-reminders', 'DTSTAMP:20261215T010203Z', 'DTSTART;VALUE=DATE:20260426',
         'DTEND;VALUE=DATE:20260427', 'SUMMARY:Giỗ ông\\; bà\\, cụ', 'DESCRIPTION:Âm lịch 10/3 năm Bính Ngọ\\nMang hoa'
     ]) {
         assert.ok(ics.includes('\r\n' + line + '\r\n'), line);

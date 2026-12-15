@@ -1,4 +1,4 @@
-// Lunar Reminders -- Vietnamese lunar calendar conversion (Ho Ngoc Duc's algorithm) at UTC+7.
+// Event Reminders -- Vietnamese lunar calendar conversion (Ho Ngoc Duc's algorithm) at UTC+7.
 // Vietnam and China (UTC+8) differ in some years, e.g. Tet 1985, 2007 and 2030.
 // Exposes window.LunarCal (globalThis.LunarCal under Node for tests).
 

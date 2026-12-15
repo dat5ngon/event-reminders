@@ -1,4 +1,4 @@
-// Lunar Reminders -- built-in dates, personal events, validation and expansion to concrete days.
+// Event Reminders -- built-in dates, personal events, validation and expansion to concrete days.
 // Depends on window.LunarCal (lunar.js). Exposes window.LunarEvents.
 
 (function(root) {

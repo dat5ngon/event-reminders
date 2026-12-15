@@ -1,10 +1,10 @@
-// Lunar Reminders -- iCalendar (RFC 5545) export of occurrences as all-day events, no alarms.
+// Event Reminders -- iCalendar (RFC 5545) export of occurrences as all-day events, no alarms.
 // Depends on window.LunarCal and window.LunarEvents. Exposes window.LunarIcs.
 
 (function(root) {
     'use strict';
 
-    var UID_DOMAIN = 'lunar-reminders';
+    var UID_DOMAIN = 'event-reminders';
 
     // Escapes a TEXT value (RFC 5545 section 3.3.11)
     function escapeText(value) {
@@ -60,7 +60,7 @@
         var lines = [
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
-            'PRODID:-//lunar-reminders//EN',
+            'PRODID:-//event-reminders//EN',
             'CALSCALE:GREGORIAN',
             'METHOD:PUBLISH',
             'X-WR-CALNAME:' + escapeText(options.name)

@@ -1,4 +1,4 @@
-# Lunar Reminders -- Project Instructions
+# Event Reminders -- Project Instructions
 
 ## Overview
 
@@ -28,20 +28,20 @@ Scripts load in order: `lunar.js` -> `events.js` -> `ics.js` -> `sync.js` -> `ap
 - **UTC+7**: Vietnam's lunar calendar uses UTC+7, China's UTC+8. They differ in some years (Tết 1985, 2007, 2030). Never swap in a Chinese calendar library.
 - **No lunar RRULE**: calendar apps cannot repeat by the lunar calendar, so every occurrence is expanded to a concrete solar date. Feeds use a rolling window from the same month last year to the end of the same month 14 years ahead; exports cover this year + 10.
 - **Rules**: lunar day 30 falls back to 29 in a 29-day month; lunar events use the regular month unless `alsoInLeapMonth`; solar Feb 29 becomes Feb 28 in common years. A festival on the 1st or 15th replaces the generic "Mùng 1"/"Rằm" entry.
-- **Data**: `localStorage['lunar_reminders_data']` = `{ settings: { language, show: { personal, festival, holiday, term, monthly } }, events: [{ id, title, calendar, month, day, alsoInLeapMonth, notes }] }`. Always pass stored or restored data through `LunarEvents.sanitizeData()`.
-- **Stable UIDs**: `<kind>-<key or event id>-<YYYYMMDD>@lunar-reminders`, so re-importing updates rather than duplicates (where the calendar app supports it).
+- **Data**: `localStorage['event_reminders_data']` = `{ settings: { language, show: { personal, festival, holiday, term, monthly } }, events: [{ id, title, calendar, month, day, alsoInLeapMonth, notes }] }`. Always pass stored or restored data through `LunarEvents.sanitizeData()`.
+- **Stable UIDs**: `<kind>-<key or event id>-<YYYYMMDD>@event-reminders`, so re-importing updates rather than duplicates (where the calendar app supports it).
 - **Privacy**: the repo and Pages site are public. Personal events never go into the repo or the feeds.
 
 ### SafePlace postMessage protocol
 
-Same as car-nav and music-player. Data is stored at `SafePlace/lunar-reminders/events.json`. Restore merges by event id (new ids added, same ids replaced) and takes the backup's settings.
+Same as car-nav and music-player. Data is stored at `SafePlace/event-reminders/events.json`. Restore merges by event id (new ids added, same ids replaced) and takes the backup's settings.
 
 ## Development
 
 ### Local server
 
 ```bash
-cd C:\04.Confidential\Projects\lunar-reminders
+cd C:\04.Confidential\Projects\event-reminders
 python -m http.server 3005 --bind 127.0.0.1
 ```
 
@@ -72,11 +72,11 @@ Hosted on GitHub Pages from the `main` branch root.
 git add -A && git commit -m "description" && git push
 ```
 
-GitHub Pages URL: `https://dat5ngon.github.io/lunar-reminders/`
+GitHub Pages URL: `https://dat5ngon.github.io/event-reminders/`
 
 ### Repository
 
-- **Personal GitHub**: `dat5ngon/lunar-reminders`
+- **Personal GitHub**: `dat5ngon/event-reminders`
 - **Branch**: `main`
 - **Related project**: `dat5ngon/safe-place` (Google Drive storage API)
 

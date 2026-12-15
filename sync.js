@@ -1,10 +1,10 @@
-// Lunar Reminders -- Google Drive backup via SafePlace iframe + postMessage
-// Same protocol as car-nav and music-player. Stores SafePlace/lunar-reminders/events.json
+// Event Reminders -- Google Drive backup via SafePlace iframe + postMessage
+// Same protocol as car-nav and music-player. Stores SafePlace/event-reminders/events.json
 
 var SP_ORIGIN = 'https://dat5ngon.github.io';
 var SP_URL = 'https://dat5ngon.github.io/safe-place/';
 var SP_FRAME_ID = 'safePlaceFrame';
-var SP_APP_NAME = 'lunar-reminders';
+var SP_APP_NAME = 'event-reminders';
 var SP_FILENAME = 'events.json';
 var SP_TIMEOUT = 10000;
 
