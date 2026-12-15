@@ -1,4 +1,4 @@
-// Event Reminders -- service worker. Only serves the Windows Widgets board card; no fetch handler, so no page files are cached.
+// Event Reminders -- service worker for the Windows Widgets board card and notification clicks; no fetch handler, so no page files are cached.
 // The page copies its events into WIDGET_CACHE (see syncWidget in app.js), because a service worker cannot read localStorage.
 // Widget API: https://learn.microsoft.com/microsoft-edge/progressive-web-apps/how-to/widgets
 
@@ -32,6 +32,14 @@ self.addEventListener('widgetclick', function(event) {
     if (event.action === 'open') {
         event.waitUntil(self.clients.openWindow('./'));
     }
+});
+
+// A click on the daily notification focuses the open app, or opens it
+self.addEventListener('notificationclick', function(event) {
+    event.notification.close();
+    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(list) {
+        return list.length ? list[0].focus() : self.clients.openWindow('./');
+    }));
 });
 
 // The page asks for a refresh after every save

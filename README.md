@@ -11,6 +11,8 @@ See what's coming up this week or next month on both the solar and the Vietnames
 - **My events**: add events that happen once or repeat weekly, monthly or yearly, on lunar or solar dates. Lunar day 30 moves to day 29 in a short month. A yearly lunar event can also repeat in the leap month.
 - **Import from other calendars**: choose an `.ics` file from Google Calendar, iPhone, Outlook or this app. A preview lets you pick events and switch death anniversaries to the lunar calendar; the date you originally entered is converted to its lunar day.
 - **Windows widget (experimental)**: install the app from Microsoft Edge (menu, Apps, Install this site as an app), then open the Widgets board (Win+W), choose Add widgets and pick "Hôm nay". The card shows today's date, the lunar date, Rằm or Mùng 1, and your next 3 events within 60 days. Open the app once after installing so the card can see your events; after that it follows every change you make.
+- **Notifications** (off by default): turn on "Thông báo" in Settings to get one notification a day, from 8:00 while the app is open, listing today's and tomorrow's events. Nothing is shown while the app is closed.
+- **Reminders in your calendar**: when downloading the `.ics` file, choose a reminder for your own events (8:00 on the day, the day before, or both). iPhone and Outlook use it; Google Calendar uses its own default notifications instead.
 - **Google Drive backup**: back up and restore your events through [Safe Place](https://dat5ngon.github.io/safe-place/).
 - **Calendar sync**:
   - Subscribe to the built-in dates (no personal data) in Google Calendar, iPhone or Outlook:

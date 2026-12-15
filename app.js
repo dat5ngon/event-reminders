@@ -9,6 +9,12 @@ var ACCENT_KEY = 'event_reminders_accent';
 // Backup state on this device: time of the last Drive backup, and whether data changed since
 var LAST_BACKUP_KEY = 'event_reminders_last_backup';
 var DIRTY_KEY = 'event_reminders_dirty';
+// Daily notification on this device: '1' when on, and the JDN of the last day it was handled
+var NOTIFY_KEY = 'event_reminders_notify';
+var NOTIFIED_KEY = 'event_reminders_notified';
+var NOTIFY_HOUR = 8;
+// Reminder choice for the .ics export (a key of LunarIcs.ALARMS)
+var ALARM_KEY = 'event_reminders_ics_alarm';
 // Preset order matches I18n list 'swatchNames'
 var ACCENT_PRESETS = ['#ff8794', '#e8577e', '#ff9a5a', '#e6b340', '#4cb38a', '#2ab3b1', '#4d8df5', '#9b6ad8', '#6b7a8f'];
 var EXPORT_YEARS = 10;
@@ -662,6 +668,8 @@ function renderSettings() {
     renderAccent();
     $('feed-vi').textContent = new URL('holidays.ics', location.href).href;
     $('feed-en').textContent = new URL('holidays-en.ics', location.href).href;
+    $('export-alarm').value = currentAlarm();
+    renderNotify();
 }
 
 // Re-renders everything that depends on events or settings
@@ -1198,7 +1206,9 @@ function exportIcs() {
         LunarCal.jdFromDate(31, 12, year + EXPORT_YEARS)
     );
     var series = entries.filter(function(o) { return o.rrule; }).length;
-    var ics = LunarIcs.buildCalendar(entries, { name: 'Event Reminders', language: settings.language, now: new Date() });
+    var ics = LunarIcs.buildCalendar(entries, {
+        name: 'Event Reminders', language: settings.language, now: new Date(), alarms: LunarIcs.ALARMS[currentAlarm()]
+    });
     var blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var a = el('a');
@@ -1363,6 +1373,12 @@ function wireEvents() {
     $('accent-input').addEventListener('input', function(e) {
         setAccent(e.target.value);
     });
+    $('notify-toggle').addEventListener('change', function(e) { setNotify(e.target.checked); });
+    document.addEventListener('visibilitychange', checkNotify);
+    setInterval(checkNotify, 60000);
+    $('export-alarm').addEventListener('change', function(e) {
+        localStorage.setItem(ALARM_KEY, LunarIcs.ALARMS[e.target.value] ? e.target.value : 'none');
+    });
     $('backup-btn').addEventListener('click', syncExport);
     $('backup-now').addEventListener('click', syncExport);
 
@@ -1419,9 +1435,88 @@ function init() {
     showView(state.view);
     registerServiceWorker();
     syncWidget();
+    checkNotify();
 }
 
-// The service worker only feeds the Windows Widgets board card; failures (WebView, file://) are harmless.
+// ══════════════════════════════════════════════════════════════
+//  Daily notification and export reminders
+// ══════════════════════════════════════════════════════════════
+
+function currentAlarm() {
+    var value = localStorage.getItem(ALARM_KEY);
+    return value && LunarIcs.ALARMS[value] ? value : 'none';
+}
+
+function notifySupported() {
+    return 'Notification' in window;
+}
+
+function notifyOn() {
+    return notifySupported() && localStorage.getItem(NOTIFY_KEY) === '1' && Notification.permission === 'granted';
+}
+
+function renderNotify() {
+    var box = $('notify-toggle');
+    var status = $('notify-status');
+    var supported = notifySupported();
+    box.disabled = !supported;
+    box.checked = notifyOn();
+    var message = !supported ? t('notifyUnsupported')
+        : Notification.permission === 'denied' ? t('notifyBlocked') : '';
+    status.textContent = message;
+    status.hidden = !message;
+}
+
+// Turning it on asks for permission; the first check runs right away (it shows only after NOTIFY_HOUR)
+function setNotify(on) {
+    if (!on || !notifySupported()) {
+        localStorage.removeItem(NOTIFY_KEY);
+        renderNotify();
+        return;
+    }
+    Notification.requestPermission().then(function(permission) {
+        if (permission === 'granted') {
+            localStorage.setItem(NOTIFY_KEY, '1');
+            localStorage.removeItem(NOTIFIED_KEY);
+            showToast(t('notifyOn'));
+            checkNotify();
+        } else {
+            localStorage.removeItem(NOTIFY_KEY);
+        }
+        renderNotify();
+    });
+}
+
+// Once a day from NOTIFY_HOUR while the app is open: today's and tomorrow's events, if any
+function checkNotify() {
+    if (!notifyOn() || new Date().getHours() < NOTIFY_HOUR) return;
+    var today = todayJd();
+    if (localStorage.getItem(NOTIFIED_KEY) === String(today)) return;
+    localStorage.setItem(NOTIFIED_KEY, String(today));
+    var due = LunarEvents.dueSoon(state.data, today);
+    var lines = [];
+    if (due.today.length) lines.push(t('notifyToday', { list: due.today.join(', ') }));
+    if (due.tomorrow.length) lines.push(t('notifyTomorrow', { list: due.tomorrow.join(', ') }));
+    if (lines.length) showNotification('Event Reminders', lines.join('\n'));
+}
+
+// Through the service worker when there is one (its notificationclick opens the app), else directly
+function showNotification(title, body) {
+    var options = { body: body, tag: 'event-reminders-daily', icon: 'icons/icon-192.png' };
+    var direct = function() {
+        try { new Notification(title, options); } catch (e) { /* not allowed outside a service worker */ }
+    };
+    if (!('serviceWorker' in navigator)) {
+        direct();
+        return;
+    }
+    navigator.serviceWorker.getRegistration().then(function(reg) {
+        if (reg && reg.active) return reg.showNotification(title, options);
+        direct();
+    }).catch(direct);
+}
+
+// The service worker feeds the Windows Widgets board card and opens the app from a notification; failures (WebView, file://) are harmless.
 function registerServiceWorker() {
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
         navigator.serviceWorker.register('sw.js').catch(function() {});

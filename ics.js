@@ -1,4 +1,4 @@
-// Event Reminders -- iCalendar (RFC 5545) export of occurrences as all-day events, no alarms.
+// Event Reminders -- iCalendar (RFC 5545) export of occurrences as all-day events; alarms only when asked for.
 // Depends on window.LunarCal and window.LunarEvents. Exposes window.LunarIcs.
 
 (function(root) {
@@ -56,7 +56,8 @@
     }
 
     // occurrences: single days; one with an `rrule` (RRULE value) becomes a repeating series starting on its date.
-    // options: { name, language, now (Date), refreshHours (optional, for subscribed feeds) }
+    // options: { name, language, now (Date), refreshHours (optional, for subscribed feeds),
+    //   alarms (optional): TRIGGER durations relative to the start of the day, added to personal events only }
     function buildCalendar(occurrences, options) {
         var E = root.LunarEvents;
         var C = root.LunarCal;
@@ -85,13 +86,28 @@
             lines.push('SUMMARY:' + escapeText(o.title));
             var description = describe(o, options.language);
             if (description) lines.push('DESCRIPTION:' + escapeText(description));
-            lines.push('CATEGORIES:' + escapeText(o.category), 'TRANSP:TRANSPARENT', 'END:VEVENT');
+            lines.push('CATEGORIES:' + escapeText(o.category), 'TRANSP:TRANSPARENT');
+            if (o.category === 'personal') {
+                (options.alarms || []).forEach(function(trigger) {
+                    lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + escapeText(o.title), 'TRIGGER:' + trigger, 'END:VALARM');
+                });
+            }
+            lines.push('END:VEVENT');
         });
         lines.push('END:VCALENDAR');
         return lines.map(foldLine).join('\r\n') + '\r\n';
     }
 
+    // Export reminder choices: 8:00 on the day is 8 hours after the all-day start, 8:00 the day before is 16 hours before it
+    var ALARMS = {
+        none: [],
+        sameDay: ['PT8H'],
+        dayBefore: ['-PT16H'],
+        both: ['-PT16H', 'PT8H']
+    };
+
     root.LunarIcs = {
+        ALARMS: ALARMS,
         escapeText: escapeText,
         foldLine: foldLine,
         buildCalendar: buildCalendar

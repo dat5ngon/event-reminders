@@ -275,6 +275,16 @@
         return out[0] || null;
     }
 
+    // Titles of the events shown (per data.settings.show) on todayJd and the day after, for the daily notification
+    function dueSoon(data, todayJd) {
+        var due = { today: [], tomorrow: [] };
+        occurrences(data, todayJd, todayJd + 1).forEach(function(o) {
+            var list = o.jd === todayJd ? due.today : due.tomorrow;
+            if (list.indexOf(o.title) === -1) list.push(o.title);
+        });
+        return due;
+    }
+
     function occursOn(event, jd) {
         var out = [];
         addPersonal(event, jd, jd, out);
@@ -451,6 +461,7 @@
         occurrences: occurrences,
         nextOccurrence: nextOccurrence,
         occursOn: occursOn,
+        dueSoon: dueSoon,
         isoToJd: isoToJd,
         rruleFor: rruleFor,
         exportEntries: exportEntries,

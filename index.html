@@ -199,6 +199,13 @@
                 </div>
 
                 <div class="card">
+                    <h2 data-i18n="notifyTitle">Thông báo</h2>
+                    <label class="check"><input type="checkbox" id="notify-toggle" aria-describedby="notify-hint"> <span data-i18n="notifyLabel">Nhắc sự kiện hôm nay và ngày mai</span></label>
+                    <p class="hint" id="notify-hint" data-i18n="notifyHint">Mỗi ngày một lần, từ 8:00, khi ứng dụng đang mở. Khi ứng dụng đã đóng thì không có thông báo; để được nhắc cả lúc đó, hãy thêm lời nhắc vào tệp .ics bên dưới.</p>
+                    <p class="hint" id="notify-status" hidden></p>
+                </div>
+
+                <div class="card">
                     <h2 data-i18n="backupTitle">Sao lưu Google Drive</h2>
                     <p class="hint"><span data-i18n="backupHintBefore">Lưu sự kiện và cài đặt vào </span><code>SafePlace/event-reminders/events.json</code><span data-i18n="backupHintAfter">. Hãy đăng nhập Safe Place trước.</span></p>
                     <p id="backup-status" class="backup-status"></p>
@@ -229,6 +236,15 @@
                     <p class="hint" data-i18n="subscribeHow">Google Calendar (web): Lịch khác, Từ URL. iPhone: Cài đặt, Lịch, Tài khoản, Thêm lịch đã đăng ký. Outlook: Thêm lịch, Đăng ký từ web.</p>
                     <p class="hint"><strong data-i18n="myEventsStrong">Sự kiện của tôi</strong><span data-i18n="myEventsHint">: tải tệp về rồi nhập vào lịch. Nhập lại sau khi thay đổi sự kiện.</span></p>
                     <label class="check"><input type="checkbox" id="export-builtins"> <span data-i18n="exportBuiltins">Gồm cả ngày lễ và ngày âm lịch (bỏ qua nếu đã đăng ký ở trên)</span></label>
+                    <label class="field"><span data-i18n="alarmLabel">Nhắc trong lịch (sự kiện của tôi)</span>
+                        <select id="export-alarm" aria-describedby="export-alarm-hint">
+                            <option value="none" data-i18n="alarmNone">Không nhắc</option>
+                            <option value="sameDay" data-i18n="alarmSameDay">8:00 cùng ngày</option>
+                            <option value="dayBefore" data-i18n="alarmDayBefore">8:00 hôm trước</option>
+                            <option value="both" data-i18n="alarmBoth">8:00 hôm trước và cùng ngày</option>
+                        </select>
+                    </label>
+                    <p class="hint" id="export-alarm-hint" data-i18n="alarmHint">iPhone và Outlook dùng lời nhắc này. Google Calendar bỏ qua nó và dùng thông báo mặc định cho sự kiện cả ngày, đặt trong cài đặt của Google Calendar.</p>
                     <button type="button" id="export-btn" class="btn btn-primary" data-i18n="download">Tải tệp .ics</button>
                 </div>
             </section>
