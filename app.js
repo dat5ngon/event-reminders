@@ -5,6 +5,19 @@ var STORAGE_KEY = 'event_reminders_data';
 var RANGE_KEY = 'event_reminders_range';
 var VIEW_KEY = 'event_reminders_view';
 var THEME_KEY = 'event_reminders_theme';
+var ACCENT_KEY = 'event_reminders_accent';
+var DEFAULT_ACCENT = '#ff8794';
+var ACCENT_PRESETS = [
+    { name: 'Coral', hex: '#ff8794' },
+    { name: 'Rose', hex: '#e8577e' },
+    { name: 'Orange', hex: '#ff9a5a' },
+    { name: 'Gold', hex: '#e6b340' },
+    { name: 'Green', hex: '#4cb38a' },
+    { name: 'Teal', hex: '#2ab3b1' },
+    { name: 'Blue', hex: '#4d8df5' },
+    { name: 'Purple', hex: '#9b6ad8' },
+    { name: 'Slate', hex: '#6b7a8f' }
+];
 var EXPORT_YEARS = 10;
 var VIEWS = ['calendar', 'list', 'events', 'settings'];
 var RANGES = ['this-week', 'next-week', 'this-month', 'next-month'];
@@ -78,6 +91,51 @@ function applyTheme(theme) {
         document.documentElement.removeAttribute('data-theme');
         localStorage.removeItem(THEME_KEY);
     }
+}
+
+function currentAccent() {
+    var saved = localStorage.getItem(ACCENT_KEY);
+    return /^#[0-9a-f]{6}$/i.test(saved || '') ? saved.toLowerCase() : DEFAULT_ACCENT;
+}
+
+// Applies and saves the theme color; the default is stored as "no override"
+function setAccent(hex) {
+    hex = String(hex).toLowerCase();
+    if (!applyAccentColor(hex)) return;
+    if (hex === DEFAULT_ACCENT) {
+        localStorage.removeItem(ACCENT_KEY);
+        applyAccentColor(null);
+    } else {
+        localStorage.setItem(ACCENT_KEY, hex);
+    }
+    renderAccent();
+}
+
+function buildSwatches() {
+    var list = $('accent-swatches');
+    ACCENT_PRESETS.forEach(function(p) {
+        var b = el('button', 'swatch');
+        b.type = 'button';
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-label', p.name);
+        b.title = p.name;
+        b.setAttribute('data-accent', p.hex);
+        b.style.background = p.hex;
+        list.appendChild(b);
+    });
+}
+
+function renderAccent() {
+    var accent = currentAccent();
+    var isPreset = false;
+    var swatches = $('accent-swatches').children;
+    for (var i = 0; i < swatches.length; i++) {
+        var on = swatches[i].getAttribute('data-accent') === accent;
+        if (on) isPreset = true;
+        swatches[i].setAttribute('aria-checked', on ? 'true' : 'false');
+    }
+    $('accent-input').value = accent;
+    $('accent-custom').classList.toggle('active', !isPreset);
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -439,6 +497,7 @@ function renderSettings() {
     }
     $('language-select').value = state.data.settings.language;
     $('theme-select').value = currentTheme();
+    renderAccent();
     $('feed-vi').textContent = new URL('holidays.ics', location.href).href;
     $('feed-en').textContent = new URL('holidays-en.ics', location.href).href;
 }
@@ -740,6 +799,14 @@ function wireEvents() {
     $('theme-select').addEventListener('change', function(e) {
         applyTheme(e.target.value);
     });
+    $('accent-swatches').addEventListener('click', function(e) {
+        var swatch = e.target.closest('[data-accent]');
+        if (swatch) setAccent(swatch.getAttribute('data-accent'));
+    });
+    // "input" fires while dragging in the picker, so the page previews the color live
+    $('accent-input').addEventListener('input', function(e) {
+        setAccent(e.target.value);
+    });
     $('backup-btn').addEventListener('click', syncExport);
     $('restore-btn').addEventListener('click', syncImport);
     $('export-btn').addEventListener('click', exportIcs);
@@ -761,6 +828,7 @@ function wireEvents() {
 function init() {
     loadData();
     buildMonthStrip();
+    buildSwatches();
     var today = LunarCal.jdToDate(todayJd());
     state.cal = { year: today.year, month: today.month, selectedJd: todayJd() };
     wireEvents();

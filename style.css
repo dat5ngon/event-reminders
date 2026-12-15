@@ -8,16 +8,19 @@
     --text: #2d2f33;
     --muted: #9a9a9e;
     --faint: #c4c3c6;
-    --accent: #f4808b;
-    --accent-strong: #ec6573;
-    --accent-grad: linear-gradient(135deg, #ff8794 0%, #ffa7ad 100%);
+    /* Theme color: Settings sets --accent (and --on-accent for light colors); the rest derive from it */
+    --accent: #ff8794;
     --on-accent: #ffffff;
+    --accent-strong: color-mix(in srgb, var(--accent) 82%, #000000);
+    --accent-light: color-mix(in srgb, var(--accent) 72%, #ffffff);
+    --accent-grad: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+    --accent-glow: color-mix(in srgb, var(--accent) 45%, transparent);
     --festival: #e5484d;
     --holiday: #f0a23b;
     --term: #5fb48a;
-    --personal: #f4808b;
+    --personal: var(--accent);
     --shadow: 0 10px 30px rgba(60, 40, 40, 0.08);
-    --shadow-accent: 0 12px 28px rgba(244, 128, 139, 0.35);
+    --shadow-accent: 0 12px 28px color-mix(in srgb, var(--accent) 35%, transparent);
     --radius: 6px;
     color-scheme: light;
 }
@@ -33,6 +36,7 @@
         --faint: #7d7d81;
         --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
         --shadow-accent: 0 12px 28px rgba(0, 0, 0, 0.35);
+        --accent-strong: color-mix(in srgb, var(--accent) 80%, #ffffff);
         color-scheme: dark;
     }
 }
@@ -47,6 +51,7 @@
     --faint: #7d7d81;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     --shadow-accent: 0 12px 28px rgba(0, 0, 0, 0.35);
+    --accent-strong: color-mix(in srgb, var(--accent) 80%, #ffffff);
     color-scheme: dark;
 }
 
@@ -363,7 +368,7 @@ button { font: inherit; color: inherit; }
 .cell.selected {
     background: var(--accent);
     color: var(--on-accent);
-    box-shadow: 0 6px 14px rgba(244, 128, 139, 0.45);
+    box-shadow: 0 6px 14px var(--accent-glow);
 }
 .cell.selected .num, .cell.selected .lunar, .cell.selected .lunar.mark { color: var(--on-accent); }
 
@@ -534,6 +539,53 @@ code {
     margin: 0.4rem 0;
 }
 .copy-row code { flex: 1; min-width: 0; }
+
+/* Theme color picker */
+.swatches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.35rem;
+}
+
+.swatch-list { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
+.swatch {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 2px solid var(--surface);
+    box-shadow: 0 0 0 1px var(--border);
+    cursor: pointer;
+    padding: 0;
+}
+
+.swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--text); }
+
+.custom-color {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.custom-color input {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+}
+.custom-color input::-webkit-color-swatch-wrapper { padding: 2px; }
+.custom-color input::-webkit-color-swatch { border: none; border-radius: 50%; }
+.custom-color input::-moz-color-swatch { border: none; border-radius: 50%; }
+.custom-color.active input { box-shadow: 0 0 0 2px var(--text); }
 
 /* Forms */
 .check {
